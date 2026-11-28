@@ -98,7 +98,13 @@ input[type="text"]:focus-visible { outline: 2px solid var(--accent-2); outline-o
 .draw-btn:disabled { cursor: default; opacity: .75; }
 .draw-btn .tag { position: absolute; inset-inline: 0; bottom: -2px; margin-inline: auto; width: max-content; max-width: 100%; padding: 6px 12px; min-height: 28px; background: var(--accent); color: var(--accent-ink); font: 800 .72rem/1.2 var(--mono); letter-spacing: .08em; }
 .draw-btn:disabled .tag { background: var(--line-strong); color: var(--text-2); }
-.draw-btn.go { animation: pulse 1.4s ease-in-out infinite; }
+.draw-btn.go { animation: deck-glow 1.1s ease-in-out infinite; }
+.draw-btn.go .tag { animation: deck-tag 1.1s ease-in-out infinite; }
+@keyframes deck-glow { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px var(--accent)); } 50% { transform: scale(1.07); filter: drop-shadow(0 0 22px var(--accent)) drop-shadow(0 0 8px var(--accent)) brightness(1.15); } }
+@keyframes deck-tag { 0%, 100% { box-shadow: 0 0 0 0 var(--accent); } 50% { box-shadow: 0 0 14px 3px var(--accent); } }
+.hand.stuck .wc-card { opacity: .55; }
+.turn-label.alert { animation: blink-alert 1.1s ease-in-out infinite; }
+@keyframes blink-alert { 50% { opacity: .55; } }
 .discard-wrap { position: relative; }
 .chips { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 8px; border: 1px solid var(--line-strong); background: #0b0d16; font: 700 .68rem/1 var(--mono); letter-spacing: .06em; }
@@ -146,6 +152,7 @@ input[type="text"]:focus-visible { outline: 2px solid var(--accent-2); outline-o
 .banner { position: fixed; inset-inline: 0; top: var(--hud-h); z-index: 60; padding: 8px 12px; background: var(--warn); color: #07080d; font: 700 .82rem/1.3 var(--mono); text-align: center; }
 .banner.ok { background: var(--ok); }
 .toast { position: fixed; inset-inline: 12px; top: calc(var(--hud-h) + 8px); z-index: 90; display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 496px; margin-inline: auto; padding: 10px 12px; background: #2a0d15; border: 1px solid var(--error); color: #ffd5de; font-size: .92rem; }
+.toast.info { background: #0d1f2a; border-color: var(--accent); color: var(--text, #e8f6ff); font-weight: 700; font-size: 1rem; }
 .toast button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: inherit; font-size: 1.2rem; cursor: pointer; }
 
 @keyframes pulse { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 12px var(--accent)); } }
@@ -163,6 +170,7 @@ input[type="text"]:focus-visible { outline: 2px solid var(--accent-2); outline-o
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .hand .wc-card.playable { transform: none; }
+  .draw-btn.go { filter: drop-shadow(0 0 16px var(--accent)) brightness(1.15); }
 }
 
 @media (max-width: 460px) { .wc-title { font-size: .78rem; letter-spacing: .02em; white-space: normal; line-height: 1.1; } }

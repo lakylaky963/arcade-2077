@@ -17,7 +17,6 @@ import {
   applyMove,
   createGame,
   handPoints,
-  mustDraw,
   standings,
   type Color,
   type GameEvent,
@@ -48,11 +47,12 @@ export interface Timing {
   /** A bot waits this long before moving (+ up to botJitterMs). */
   botDelayMs: number;
   botJitterMs: number;
-  /** A human with no legal play (must draw) is drawn for after this long. Not a timeout. */
-  forcedDelayMs: number;
+  /** Extra wait before the next bot move after a person was skipped, so they see it happen. */
+  hitPauseMs: number;
 }
 
-export const DEFAULT_TIMING: Timing = { botDelayMs: 900, botJitterMs: 300, forcedDelayMs: 700 };
+// Slow enough to follow on a phone: owner feedback 2026-11-28 (bots and auto-draws went by too fast).
+export const DEFAULT_TIMING: Timing = { botDelayMs: 1500, botJitterMs: 600, hitPauseMs: 1500 };
 
 export interface Seat {
   index: number;
@@ -113,6 +113,8 @@ export class Match {
   private startedAt = 0;
   private moves: LoggedMove[] = [];
   private lastMoveBot = false;
+  /** The last move skipped a person: give them a beat before the next bot moves. */
+  private pauseNext = false;
 
   constructor(config: MatchConfig) {
     this.options = { ...config.options };
@@ -263,6 +265,7 @@ export class Match {
     this.startedAt = this.now();
     this.moves = [];
     this.lastMoveBot = false;
+    this.pauseNext = false;
     for (const seat of this.seats) {
       seat.timeouts = 0;
       seat.botTurns = 0;
@@ -325,6 +328,7 @@ export class Match {
       }
     }
     this.hooks.onEvents(events, { seat: seatIndex, bot });
+    this.pauseNext = events.some((e) => e.type === 'skip' && this.seats[e.seat]?.occupant != null);
     if (state.winner !== null) {
       this.finish();
     } else {
@@ -346,12 +350,12 @@ export class Match {
     if (this.phase !== 'playing' || this.game === null) return;
     const seat = this.seats[this.game.current] as Seat;
 
+    const pause = this.pauseNext ? this.timing.hitPauseMs : 0;
+    this.pauseNext = false;
+
     if (this.isBotControlled(seat)) {
-      const delay = this.timing.botDelayMs + Math.floor(this.rng() * (this.timing.botJitterMs + 1));
+      const delay = pause + this.timing.botDelayMs + Math.floor(this.rng() * (this.timing.botJitterMs + 1));
       this.timer = this.scheduler.set(() => this.botMove(), delay);
-    } else if (mustDraw(this.game)) {
-      // Nothing to choose: draw for them (no timeout is counted).
-      this.timer = this.scheduler.set(() => this.forcedDraw(), this.timing.forcedDelayMs);
     } else if (this.options.turnSeconds > 0) {
       const ms = this.options.turnSeconds * 1000;
       this.turnDeadline = this.now() + ms;
@@ -364,14 +368,6 @@ export class Match {
     if (this.phase !== 'playing' || this.game === null) return;
     const seatIndex = this.game.current;
     this.playFor(seatIndex);
-  }
-
-  private forcedDraw(): void {
-    this.timer = null;
-    if (this.phase !== 'playing' || this.game === null) return;
-    const seatIndex = this.game.current;
-    const result = applyMove(this.game, seatIndex, { type: 'draw' }, this.rng);
-    if (result.ok) this.commit(seatIndex, result.state, result.events, false);
   }
 
   private onTimeout(): void {

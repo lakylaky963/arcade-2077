@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIMEOUTS_BEFORE_AUTOPILOT } from './Match.ts';
+import { DEFAULT_TIMING, TIMEOUTS_BEFORE_AUTOPILOT } from './Match.ts';
 import { harness, type Harness } from './testkit.ts';
 import { canPlayCard, mustDraw, playableCards, type GameState } from '../rules/uno.ts';
 import type { Identity } from '../types.ts';
+
+/** Longest a bot can wait before moving (incl. the pause after a person is skipped). */
+const MAX_BOT_WAIT = DEFAULT_TIMING.hitPauseMs + DEFAULT_TIMING.botDelayMs + DEFAULT_TIMING.botJitterMs + 1;
 
 const user = (handle: string, name = handle): Identity => ({ kind: 'user', handle, name, role: 'player' });
 const guest = (name: string): Identity => ({ kind: 'guest', handle: null, name, role: null });
@@ -101,7 +104,7 @@ test('bots play on their own; a lone bot table finishes a game', () => {
   assert.equal(h.clock.pending, 0, 'no timers left after the game');
 });
 
-test('a human with nothing playable is drawn for automatically and no timeout is counted', () => {
+test('a human with nothing playable is NOT drawn for: they tap the deck themselves', () => {
   const h = harness({ seats: 2, turnSeconds: 15 });
   startWith(h, [guest('A'), guest('B')]);
   setTurn(h, (g) => ({
@@ -114,15 +117,61 @@ test('a human with nothing playable is drawn for automatically and no timeout is
     hands: [[{ id: 'green_7_0', kind: 'color', color: 'green', value: '7' }], g.hands[1]!],
   }));
   assert.equal(mustDraw(h.match.game!), true);
-  h.match.draw('nope');
   // re-arm the schedule by a no-op reconnect on the seat on turn
   h.match.reconnect('c0');
-  h.clock.advance(700);
+  assert.ok(h.match.turnDeadline > 0, 'a normal turn timer runs');
+  h.clock.advance(5000);
+  assert.equal(h.match.game!.hands[0]!.length, 1, 'nothing drawn automatically');
+  assert.equal(h.match.game!.current, 0);
+  assert.deepEqual(h.match.draw('c0'), { ok: true });
   assert.equal(h.match.game!.hands[0]!.length, 2);
   assert.equal(h.match.game!.current, 1);
   assert.equal(h.match.seats[0]!.timeouts, 0);
-  assert.equal(h.match.seats[0]!.autopilot, false);
-  assert.equal(h.match.seats[0]!.botTurns, 0);
+});
+
+test('an owed +2 is not taken automatically either', () => {
+  const h = harness({ seats: 2, turnSeconds: 0 });
+  startWith(h, [guest('A'), guest('B')]);
+  setTurn(h, (g) => ({
+    ...g,
+    current: 0,
+    pending: 2,
+    pendingKind: 'draw2',
+    activeColor: 'red',
+    discard: [{ id: 'red_draw2_0', kind: 'color', color: 'red', value: 'draw2' }],
+    hands: [[{ id: 'green_7_0', kind: 'color', color: 'green', value: '7' }], g.hands[1]!],
+  }));
+  h.match.reconnect('c0');
+  h.clock.advance(60000);
+  assert.equal(h.match.game!.hands[0]!.length, 1, 'waits for the tap (timer off)');
+  assert.deepEqual(h.match.draw('c0'), { ok: true });
+  assert.equal(h.match.game!.hands[0]!.length, 3);
+});
+
+test('after a person is skipped the next bot waits an extra beat', () => {
+  const h = harness({ seats: 3, turnSeconds: 0 });
+  startWith(h, [guest('A'), guest('B')]); // seats 0,1 human, seat 2 bot
+  setTurn(h, (g) => ({
+    ...g,
+    current: 0,
+    direction: 1,
+    pending: 0,
+    pendingKind: null,
+    activeColor: 'red',
+    discard: [{ id: 'red_5_9', kind: 'color', color: 'red', value: '5' }],
+    hands: [
+      [{ id: 'red_skip_0', kind: 'color', color: 'red', value: 'skip' }, { id: 'blue_1_0', kind: 'color', color: 'blue', value: '1' }],
+      g.hands[1]!, g.hands[2]!,
+    ],
+  }));
+  assert.deepEqual(h.match.play('c0', 'red_skip_0'), { ok: true });
+  assert.equal(h.match.game!.current, 2, 'seat 1 (a person) was skipped');
+  const before = h.match.game!.hands[2]!.length + h.match.game!.discard.length;
+  h.clock.advance(DEFAULT_TIMING.botDelayMs + DEFAULT_TIMING.botJitterMs);
+  assert.equal(h.match.game!.current, 2, 'bot still waiting');
+  assert.equal(h.match.game!.hands[2]!.length + h.match.game!.discard.length, before);
+  h.clock.advance(DEFAULT_TIMING.hitPauseMs);
+  assert.notEqual(h.match.game!.current, 2, 'bot moved after the pause');
 });
 
 // ── turn timer ───────────────────────────────────────────────────────
@@ -202,8 +251,10 @@ test('after 2 timeouts a bot takes the seat over; acting takes it back', () => {
   for (let i = 0; i < 100 && h.match.game!.current !== 0 && h.match.phase === 'playing'; i++) h.clock.advance(500);
   if (h.match.phase !== 'playing') return;
   assert.equal(h.match.turnDeadline, 0);
-  h.clock.advance(1300);
-  assert.notEqual(h.match.game!.current, 0);
+  const movesBefore = h.events.length;
+  h.clock.advance(MAX_BOT_WAIT);
+  // (with 2 seats a bot skip/reverse gives seat 0 the turn again, so count moves instead)
+  assert.ok(h.events.length > movesBefore, 'the bot moved for seat 0 without the timer');
 
   // taking control back
   assert.deepEqual(h.match.resume('c0'), { ok: true });
@@ -269,7 +320,7 @@ test('a dropped player is held by a bot and gets the seat back on reconnect', ()
   assert.deepEqual(h.match.draw('c0'), { ok: false, reason: 'autopilot' }, 'no actions while disconnected');
 
   // the bot plays for them (their turn): no waiting for the 30 s timer
-  h.clock.advance(1300);
+  h.clock.advance(MAX_BOT_WAIT);
   assert.notEqual(h.match.game!.current, 0);
   assert.equal(seat.botTurns >= 1, true);
 

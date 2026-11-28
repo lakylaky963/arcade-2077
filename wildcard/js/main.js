@@ -1,14 +1,14 @@
 // WILDCARD // 2077 phone client: UI wiring. Pure logic lives in logic.js, art in cards.js, networking in net.js.
 import { initGameChrome, setLang as setHubLang, API_BASE } from '../../shared/hub-sdk.js?v=20261120b';
-import { t as tr } from './i18n.js?v=20261128b';
+import { t as tr } from './i18n.js?v=20261128c';
 import { cardSVG, cardBackSVG, colorSwatchSVG, cardName } from './cards.js';
 import {
   COLORS, SEAT_OPTIONS, TIMER_OPTIONS, NAME_KEY, WS_OVERRIDE_KEY,
   sortHand, topOf, canPlay, isMyTurn, playableIds, mustDraw, drawAction, secondsLeft, timerFraction,
   playersInSeatOrder, opponentsInPlayOrder, seatBadge, normalizeRoomCode, isRoomCode, cleanName,
   joinErrorKey, rejectKey, resolveEndpoint, loadReconnect, inviteUrl,
-} from './logic.js?v=20261128b';
-import { WildcardNet, loadVendoredSdk } from './net.js?v=20261128b';
+} from './logic.js?v=20261128c';
+import { WildcardNet, loadVendoredSdk } from './net.js?v=20261128c';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -27,6 +27,7 @@ let screen = 'connect';
 let pendingWild = null; // card id waiting for a colour
 let lastEndKey = '';
 let toastTimer = 0;
+let lastPlaySeat = -1; // who played the last card (to say who skipped you)
 let bannerTimer = 0;
 let createOpts = { seats: 4, stacking: false, turnSeconds: 30 };
 
@@ -114,12 +115,13 @@ function setBanner(text, ok = false, ms = 0) {
   if (ms) bannerTimer = setTimeout(() => { b.hidden = true; }, ms);
 }
 
-function toast(text) {
+function toast(text, kind = 'error') {
   const el = $('toast');
   clearTimeout(toastTimer);
+  el.className = `toast${kind === 'info' ? ' info' : ''}`;
   el.innerHTML = `<span>${esc(text)}</span><button type="button" aria-label="${esc(T('toastClose'))}">×</button>`;
   el.hidden = false;
-  toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
+  toastTimer = setTimeout(() => { el.hidden = true; }, kind === 'info' ? 4500 : 3500);
 }
 $('toast').addEventListener('click', (e) => { if (e.target.closest('button')) $('toast').hidden = true; });
 
@@ -249,9 +251,19 @@ function onState(room) {
 function onEvent(m) {
   if (!view) return;
   const nameOf = (seat) => (view.players.find((p) => p.seatIndex === seat) || { name: `#${seat + 1}` }).name;
-  if (m.type === 'play') announce(T('ev_play', nameOf(m.seat), cardName(m.card, T)));
-  else if (m.type === 'draw') announce(T('ev_draw', nameOf(m.seat), m.count));
-  else if (m.type === 'skip') announce(T('ev_skip', nameOf(m.seat)));
+  if (m.type === 'play') {
+    lastPlaySeat = m.seat;
+    announce(T('ev_play', nameOf(m.seat), cardName(m.card, T)));
+  } else if (m.type === 'draw') announce(T('ev_draw', nameOf(m.seat), m.count));
+  else if (m.type === 'skip') {
+    if (m.seat === mySeat && mySeat >= 0) {
+      // make it obvious: the server also pauses before the next bot moves
+      const who = lastPlaySeat >= 0 && lastPlaySeat !== mySeat ? nameOf(lastPlaySeat) : '';
+      const text = who ? T('ev_skipped_you_by', who) : T('ev_skipped_you');
+      toast(text, 'info');
+      announce(text);
+    } else announce(T('ev_skip', nameOf(m.seat)));
+  }
   else if (m.type === 'reverse') announce(T('ev_reverse'));
 }
 
@@ -331,7 +343,12 @@ function renderTable() {
   const current = v.players.find((p) => p.seatIndex === v.currentPlayer);
   const opponents = opponentsInPlayOrder(v.players, mySeat, v.direction);
 
-  const turnText = v.phase === 'finished' ? '' : mine ? T('yourTurn') : T('turnOf', current ? current.name : '…');
+  // On your turn, say plainly what to do: nothing is drawn for you any more, you tap the deck.
+  const turnText = v.phase === 'finished' ? ''
+    : !mine ? T('turnOf', current ? current.name : '…')
+    : v.pendingDraw > 0 ? (stuck ? T('tapTakeN', v.pendingDraw) : T('pendingStack', v.pendingDraw))
+    : stuck ? T('tapDraw') : T('yourTurn');
+  const alertTurn = mine && v.phase === 'playing' && (stuck || v.pendingDraw > 0);
   const timerHtml = v.turnDeadline > 0 && v.phase === 'playing'
     ? `<span class="timer" id="timer"><b id="timerSecs">--</b><span class="bar" aria-hidden="true"><u id="timerBar"></u></span></span>` : '<span class="timer"></span>';
   const drawLabel = draw.count > 1 ? T('drawN', draw.count) : T('draw');
@@ -346,7 +363,7 @@ function renderTable() {
 
   $('screenTable').innerHTML = `
     <div class="opp-row${opponents.length > 3 ? ' many' : ''}">${opponents.map(oppHtml).join('')}</div>
-    <div class="status-row"><span class="turn-label${mine ? ' mine' : ''}">${esc(turnText)}</span>${timerHtml}</div>
+    <div class="status-row"><span class="turn-label${mine ? ' mine' : ''}${alertTurn ? ' alert' : ''}" role="status">${esc(turnText)}</span>${timerHtml}</div>
     <div class="center">
       <div class="pile"><span class="lbl">${esc(T('drawPile'))} · ${v.drawPileCount}</span>
         <button type="button" class="draw-btn${draw.enabled && stuck ? ' go' : ''}" data-act="draw" ${draw.enabled ? '' : 'disabled'} aria-label="${esc(drawLabel)}">${cardBackSVG()}<span class="tag">${esc(drawLabel)}</span></button></div>
@@ -360,7 +377,7 @@ function renderTable() {
       </div>
     </div>
     <div class="auto-slot">${me && me.autopilot ? `<div class="auto-banner"><span>${esc(T('autopilotOn'))}</span><button type="button" class="cyber-btn" data-act="resume">${esc(T('resume'))}</button></div>` : ''}</div>
-    <div class="hand-wrap"><div class="hand${mine ? ' mine-turn' : ''}" role="group" aria-label="${esc(T('cardsN', myHand.length))}">${handHtml}</div></div>`;
+    <div class="hand-wrap"><div class="hand${mine ? ' mine-turn' : ''}${stuck ? ' stuck' : ''}" role="group" aria-label="${esc(T('cardsN', myHand.length))}">${handHtml}</div></div>`;
   tickTimer();
 }
 
