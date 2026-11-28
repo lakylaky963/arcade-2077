@@ -1,14 +1,15 @@
 // WILDCARD // 2077 phone client: UI wiring. Pure logic lives in logic.js, art in cards.js, networking in net.js.
 import { initGameChrome, setLang as setHubLang, API_BASE } from '../../shared/hub-sdk.js?v=20261120b';
-import { t as tr } from './i18n.js?v=20261128c';
+import { t as tr } from './i18n.js?v=20261128d';
 import { cardSVG, cardBackSVG, colorSwatchSVG, cardName } from './cards.js';
 import {
   COLORS, SEAT_OPTIONS, TIMER_OPTIONS, NAME_KEY, WS_OVERRIDE_KEY,
   sortHand, topOf, canPlay, isMyTurn, playableIds, mustDraw, drawAction, secondsLeft, timerFraction,
   playersInSeatOrder, opponentsInPlayOrder, seatBadge, normalizeRoomCode, isRoomCode, cleanName,
   joinErrorKey, rejectKey, resolveEndpoint, loadReconnect, inviteUrl,
-} from './logic.js?v=20261128c';
-import { WildcardNet, loadVendoredSdk } from './net.js?v=20261128c';
+  nextSeat, lastCardButton, canCatch, miniFan, LAST_CARD_PENALTY,
+} from './logic.js?v=20261128d';
+import { WildcardNet, loadVendoredSdk } from './net.js?v=20261128d';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -225,7 +226,7 @@ function snapshot(room) {
     players.push({
       seatIndex: p.seatIndex, sessionId: p.sessionId, name: p.name, isBot: p.isBot, occupied: p.occupied,
       connected: p.connected, autopilot: p.autopilot, autopilotReason: p.autopilotReason, kind: p.kind,
-      handle: p.handle, isHost: p.isHost, timeouts: p.timeouts, handCount: p.handCount,
+      handle: p.handle, isHost: p.isHost, timeouts: p.timeouts, handCount: p.handCount, lastCall: p.lastCall || '',
       hand: p.hand ? Array.from(p.hand, cardOf) : [],
     });
   });
@@ -265,6 +266,17 @@ function onEvent(m) {
     } else announce(T('ev_skip', nameOf(m.seat)));
   }
   else if (m.type === 'reverse') announce(T('ev_reverse'));
+  else if (m.type === 'declare') {
+    const text = T('ev_declare', nameOf(m.seat));
+    if (m.seat !== mySeat) toast(text, 'info');
+    announce(text);
+  } else if (m.type === 'caught') {
+    const text = m.seat === mySeat ? T('ev_caught_you', nameOf(m.by), m.count)
+      : m.by === mySeat ? T('ev_you_caught', nameOf(m.seat), m.count)
+      : T('ev_caught', nameOf(m.by), nameOf(m.seat), m.count);
+    toast(text, 'info');
+    announce(text);
+  }
 }
 
 function onRejected(m) {
@@ -282,13 +294,14 @@ function render() {
 
 const iAmHost = () => view && mySeat >= 0 && view.hostSeat === mySeat;
 
-function badgesHtml(p) {
+function badgeItems(p) {
   const out = [];
   if (p.isHost) out.push(`<span class="badge host">${esc(T('host'))}</span>`);
   const b = seatBadge(p, mySeat);
   if (b) out.push(`<span class="badge ${b}">${esc(T(b))}</span>`);
-  return `<span class="badges">${out.join('')}</span>`;
+  return out.join('');
 }
+const badgesHtml = (p) => `<span class="badges">${badgeItems(p)}</span>`;
 
 function renderLobby() {
   const host = iAmHost();
@@ -322,14 +335,38 @@ function renderLobby() {
     </div>`;
 }
 
-function oppHtml(p) {
-  const turn = view.phase === 'playing' && p.seatIndex === view.currentPlayer;
+/** Little card backs instead of a number: one per card (up to 10, then "+N"). */
+function fanHtml(count) {
+  const { shown, extra } = miniFan(count);
+  const label = count === 1 ? T('oneCard') : T('cardsN', count);
+  return `<span class="fan" role="img" aria-label="${esc(label)}">${'<i></i>'.repeat(shown)}${extra ? `<b>+${extra}</b>` : ''}</span>`;
+}
+
+function oppHtml(p, order, upNext) {
+  const playing = view.phase === 'playing';
+  const turn = playing && p.seatIndex === view.currentPlayer;
+  const next = playing && !turn && p.seatIndex === upNext;
   const count = p.handCount;
-  return `<div class="opp${turn ? ' turn' : ''}${count === 1 ? ' uno' : ''}" data-seat="${p.seatIndex}">
-    <span class="nm">${esc(p.occupied ? p.name : p.name || T('bot'))}</span>
-    <span class="cnt" aria-label="${esc(count === 1 ? T('oneCard') : T('cardsN', count))}">${count}<small aria-hidden="true">▮</small></span>
-    ${badgesHtml(p)}
+  const catchable = canCatch(p, mySeat, view.phase);
+  const name = p.occupied ? p.name : p.name || T('bot');
+  return `<div class="opp${turn ? ' turn' : ''}${next ? ' next' : ''}${count === 1 ? ' uno' : ''}${catchable ? ' exposed' : ''}" data-seat="${p.seatIndex}">
+    <span class="ord" aria-hidden="true">${order}</span>
+    <span class="nm">${esc(name)}</span>
+    ${fanHtml(count)}
+    <span class="badges">${turn ? `<span class="badge turn">▶</span>` : ''}${next ? `<span class="badge next">${esc(T('next'))}</span>` : ''}${p.lastCall === 'safe' && count === 1 ? `<span class="badge lastcard">${esc(T('lastCardBadge'))}</span>` : ''}${badgeItems(p)}</span>
+    ${catchable ? `<button type="button" class="catch-btn" data-act="catch" data-seat="${p.seatIndex}" aria-label="${esc(T('catchLabel', name, LAST_CARD_PENALTY))}">${esc(T('catchBtn', LAST_CARD_PENALTY))}</button>` : ''}
   </div>`;
+}
+
+/** LAST CARD button / warning for me, shown above my hand. */
+function lastCardHtml(me) {
+  const state = lastCardButton(view, myHand, me);
+  if (state === 'press') {
+    return `<button type="button" class="lastcard-btn" data-act="lastCard" title="${esc(T('lastCardHint', LAST_CARD_PENALTY))}">${esc(T('lastCardBtn'))}</button>`;
+  }
+  if (state === 'armed') return `<div class="lastcard-btn armed" role="status">${esc(T('lastCardArmed'))}</div>`;
+  if (state === 'exposed') return `<div class="exposed-banner" role="alert">${esc(T('exposedYou', LAST_CARD_PENALTY))}</div>`;
+  return '';
 }
 
 function renderTable() {
@@ -342,10 +379,11 @@ function renderTable() {
   const top = topOf(v.discardPile);
   const current = v.players.find((p) => p.seatIndex === v.currentPlayer);
   const opponents = opponentsInPlayOrder(v.players, mySeat, v.direction);
+  const upNext = nextSeat(v);
 
   // On your turn, say plainly what to do: nothing is drawn for you any more, you tap the deck.
   const turnText = v.phase === 'finished' ? ''
-    : !mine ? T('turnOf', current ? current.name : '…')
+    : !mine ? `${T('turnOf', current ? current.name : '…')}${upNext === mySeat ? ` · ${T('youNext')}` : ''}`
     : v.pendingDraw > 0 ? (stuck ? T('tapTakeN', v.pendingDraw) : T('pendingStack', v.pendingDraw))
     : stuck ? T('tapDraw') : T('yourTurn');
   const alertTurn = mine && v.phase === 'playing' && (stuck || v.pendingDraw > 0);
@@ -362,7 +400,8 @@ function renderTable() {
   }).join('');
 
   $('screenTable').innerHTML = `
-    <div class="opp-row${opponents.length > 3 ? ' many' : ''}">${opponents.map(oppHtml).join('')}</div>
+    <div class="order-hd"><span>${esc(T('orderHd'))}</span> <b aria-hidden="true">${esc(T('orderArrow'))}</b> <span class="chip dir" aria-hidden="true">${dirGlyph}</span></div>
+    <div class="opp-row${opponents.length > 3 ? ' many' : ''}">${opponents.map((p, i) => oppHtml(p, i + 1, upNext)).join('')}</div>
     <div class="status-row"><span class="turn-label${mine ? ' mine' : ''}${alertTurn ? ' alert' : ''}" role="status">${esc(turnText)}</span>${timerHtml}</div>
     <div class="center">
       <div class="pile"><span class="lbl">${esc(T('drawPile'))} · ${v.drawPileCount}</span>
@@ -376,7 +415,7 @@ function renderTable() {
         </div>
       </div>
     </div>
-    <div class="auto-slot">${me && me.autopilot ? `<div class="auto-banner"><span>${esc(T('autopilotOn'))}</span><button type="button" class="cyber-btn" data-act="resume">${esc(T('resume'))}</button></div>` : ''}</div>
+    <div class="auto-slot">${lastCardHtml(me)}${me && me.autopilot ? `<div class="auto-banner"><span>${esc(T('autopilotOn'))}</span><button type="button" class="cyber-btn" data-act="resume">${esc(T('resume'))}</button></div>` : ''}</div>
     <div class="hand-wrap"><div class="hand${mine ? ' mine-turn' : ''}${stuck ? ' stuck' : ''}" role="group" aria-label="${esc(T('cardsN', myHand.length))}">${handHtml}</div></div>`;
   tickTimer();
 }
@@ -434,6 +473,8 @@ document.addEventListener('click', async (e) => {
     else if (act === 'restart') net.send('restart');
     else if (act === 'draw') net.send('draw_card');
     else if (act === 'resume') net.send('resume');
+    else if (act === 'lastCard') net.send('last_card');
+    else if (act === 'catch') net.send('catch', { seat: Number(actBtn.dataset.seat) });
     else if (act === 'leave') { await net.leave(); }
     else if (act === 'stack') net.send('set_options', { stacking: !view.stacking });
     else if (act === 'timer') net.send('set_options', { turnSeconds: Number(actBtn.dataset.v) });

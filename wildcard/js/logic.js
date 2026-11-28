@@ -117,6 +117,42 @@ export function seatBadge(player, mySeat) {
   return null;
 }
 
+/** The seat that plays after the one on turn (null when no game is running). */
+export function nextSeat(view) {
+  if (!view || view.phase !== 'playing' || !(view.seatCount > 0)) return null;
+  const n = view.seatCount;
+  const dir = view.direction === -1 ? -1 : 1;
+  return (((view.currentPlayer + dir) % n) + n) % n;
+}
+
+// ---------- LAST CARD ----------
+
+/** Cards a player takes when caught (server LAST_CARD_PENALTY). */
+export const LAST_CARD_PENALTY = 4;
+
+/**
+ * My LAST CARD button: 'press' (my turn, exactly 2 cards, not pressed yet), 'armed' (pressed, now play),
+ * 'exposed' (I played down to 1 card without it: anyone can catch me), or null (nothing to show).
+ */
+export function lastCardButton(view, hand, me) {
+  if (!view || view.phase !== 'playing' || !me) return null;
+  if (me.lastCall === 'exposed' && hand.length === 1) return 'exposed';
+  if (view.currentPlayer !== me.seatIndex || hand.length !== 2) return null;
+  return me.lastCall === 'armed' ? 'armed' : 'press';
+}
+
+/** Can I catch this player? They forgot LAST CARD, are on one card, and are not me. */
+export function canCatch(player, mySeat, phase = 'playing') {
+  return !!player && phase === 'playing' && mySeat >= 0 && player.seatIndex !== mySeat
+    && player.lastCall === 'exposed' && player.handCount === 1;
+}
+
+/** Mini card fan for a hand size: up to `max` little card backs, then "+N". */
+export function miniFan(count, max = 10) {
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  return { shown: Math.min(n, max), extra: Math.max(0, n - max) };
+}
+
 // ---------- Room code, names, errors ----------
 
 export function normalizeRoomCode(input) {
@@ -156,6 +192,8 @@ const REJECT_KEYS = Object.freeze({
   color_required: 'rej_color_required',
   unknown_card: 'rej_unknown_card',
   not_host: 'rej_not_host',
+  cannot_declare: 'rej_cannot_declare',
+  nothing_to_catch: 'rej_nothing_to_catch',
 });
 /** Server `rejected { action, reason }` -> i18n key (generic fallback for reasons added later). */
 export function rejectKey(reason) { return REJECT_KEYS[reason] || 'rej_generic'; }

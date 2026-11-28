@@ -52,11 +52,13 @@ export interface LoggedMove {
   /** Milliseconds since the match started. */
   t: number;
   seat: number;
-  type: 'play' | 'draw';
+  /** 'caught' = took the LAST CARD penalty (count cards, `by` = the seat that caught it). */
+  type: 'play' | 'draw' | 'caught';
+  by?: number;
   /** Public card id for plays (e.g. `red_5_0`). */
   card?: string;
   chosenColor?: string;
-  /** Cards drawn (draws only). */
+  /** Cards drawn (draws and catches). */
   count?: number;
   bot: boolean;
 }

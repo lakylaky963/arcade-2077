@@ -20,7 +20,7 @@ button, input { font: inherit; color: inherit; }
 /* ---------- Layout ---------- */
 #app { width: 100%; max-width: 520px; margin: 0 auto; padding: 8px 12px 20px; min-height: calc(100dvh - var(--hud-h)); }
 .screen { display: block; }
-.screen.table { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 8px; height: calc(100dvh - var(--hud-h) - 20px); }
+.screen.table { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; gap: 8px; height: calc(100dvh - var(--hud-h) - 20px); }
 .tagline { margin: 6px 0 4px; color: var(--text-2); font-size: .95rem; }
 .notice { margin: 6px 0; padding: 10px 12px; border-inline-start: 3px solid var(--warn); background: rgba(255, 170, 0, .08); color: var(--text-2); font-size: .88rem; }
 .notice a { color: var(--accent); }
@@ -77,8 +77,38 @@ input[type="text"]:focus-visible { outline: 2px solid var(--accent-2); outline-o
 .opp .nm { font: 600 .78rem/1.1 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opp .cnt { font: 800 1.35rem/1 var(--mono); }
 .opp .cnt small { font: 500 .6rem/1 var(--mono); color: var(--muted); margin-inline-start: 4px; }
-.opp .badges { justify-content: center; flex-wrap: wrap; min-height: 14px; }
+.opp { align-content: start; }
+.opp .badges { justify-content: center; align-items: center; flex-wrap: wrap; min-height: 14px; }
 .opp.uno .cnt { color: var(--warn); }
+
+/* Turn order: tiles run in play order from you, numbered 1..n; the one after the current player says NEXT. */
+.order-hd { display: flex; align-items: center; gap: 6px; font: 600 .62rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.order-hd b { color: var(--accent); font-size: .9rem; }
+.order-hd .chip { min-height: 20px; padding: 0 6px; }
+.opp .ord { position: absolute; top: -1px; inset-inline-start: -1px; min-width: 18px; padding: 2px 4px; background: var(--line-strong); color: var(--text); font: 800 .62rem/1 var(--mono); }
+.opp.turn .ord { background: var(--accent); color: var(--accent-ink); }
+.opp.next { border-color: var(--accent-2); border-style: dashed; }
+.opp.next .ord { background: var(--accent-2); color: #07080d; }
+.badge.turn { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.badge.next { color: var(--accent-2); border-color: var(--accent-2); }
+.badge.lastcard { color: #07080d; background: var(--warn); border-color: var(--warn); }
+
+/* Hand size as a fan of little card backs (up to 10, then +N). */
+.fan { display: flex; align-items: center; justify-content: center; min-height: 22px; direction: ltr; }
+.fan i { display: block; width: 12px; height: 18px; margin-inline-start: -6px; border: 1px solid #39405a; border-radius: 2px; background: linear-gradient(135deg, #1a1f33 0 45%, color-mix(in srgb, var(--accent) 55%, #0e1019) 45% 55%, #1a1f33 55%); box-shadow: -1px 0 2px rgba(0, 0, 0, .6); }
+.fan i:first-child { margin-inline-start: 0; }
+.fan b { margin-inline-start: 4px; font: 800 .72rem/1 var(--mono); color: var(--text-2); }
+.opp.uno .fan i { border-color: var(--warn); box-shadow: 0 0 8px var(--warn); }
+.opp-row.many .fan i { width: 10px; height: 15px; margin-inline-start: -6px; }
+.opp-row.many .fan i:first-child { margin-inline-start: 0; }
+
+/* LAST CARD: my button above the hand, and CATCH on a player who forgot. */
+.opp.exposed { border-color: var(--wc-red); animation: exposed-pulse .9s ease-in-out infinite; }
+@keyframes exposed-pulse { 50% { box-shadow: 0 0 0 1px var(--wc-red), 0 0 18px var(--wc-red); } }
+.catch-btn { min-height: 36px; padding: 4px 6px; border: 0; background: var(--wc-red); color: #fff; font: 800 .72rem/1 var(--mono); letter-spacing: .06em; cursor: pointer; }
+.lastcard-btn { display: block; width: 100%; min-height: 48px; margin-bottom: 6px; border: 0; background: var(--warn); color: #07080d; font: 900 1.05rem/1 var(--mono); letter-spacing: .14em; cursor: pointer; animation: deck-tag 1s ease-in-out infinite; }
+.lastcard-btn.armed { display: grid; place-items: center; background: transparent; border: 2px solid var(--ok); color: var(--ok); font-size: .85rem; animation: none; cursor: default; }
+.exposed-banner { margin-bottom: 6px; padding: 8px 10px; border: 1px solid var(--wc-red); background: rgba(255, 42, 85, .14); color: #ffd5de; font: 700 .85rem/1.3 var(--mono); }
 
 .status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .turn-label { font: 800 1rem/1 var(--mono); letter-spacing: .1em; }

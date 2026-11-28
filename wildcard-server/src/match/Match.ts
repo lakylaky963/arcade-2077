@@ -11,12 +11,21 @@
 //   - dropped connection   -> autopilot (reason "disconnect") while the room
 //     holds the seat for reconnection; `reconnect()` gives it back
 //   - left / hold expired  -> `leave()`: the seat becomes a plain bot again.
+//
+// LAST CARD (owner, 2026-11-28): on your turn with 2 cards you press LAST CARD
+// *before* playing ("armed"). Play down to one card armed -> "safe". Play down
+// to one card without it -> "exposed": until your next move, anyone else may
+// `catchLastCard` you and you take LAST_CARD_PENALTY cards. Bots declare (and
+// now and then forget) by themselves, and catch an exposed seat after a short
+// delay, so people have the first chance to catch.
 
 import { chooseMove } from '../rules/bot.ts';
 import {
   applyMove,
   createGame,
   handPoints,
+  LAST_CARD_PENALTY,
+  penaltyDraw,
   standings,
   type Color,
   type GameEvent,
@@ -49,10 +58,21 @@ export interface Timing {
   botJitterMs: number;
   /** Extra wait before the next bot move after a person was skipped, so they see it happen. */
   hitPauseMs: number;
+  /** A bot catches a player who forgot LAST CARD after this long (+ up to catchJitterMs). */
+  catchDelayMs: number;
+  catchJitterMs: number;
 }
 
 // Slow enough to follow on a phone: owner feedback 2026-11-28 (bots and auto-draws went by too fast).
-export const DEFAULT_TIMING: Timing = { botDelayMs: 1500, botJitterMs: 600, hitPauseMs: 1500 };
+export const DEFAULT_TIMING: Timing = {
+  botDelayMs: 1500, botJitterMs: 600, hitPauseMs: 1500, catchDelayMs: 3000, catchJitterMs: 1500,
+};
+
+/** How often a plain bot forgets to press LAST CARD (a bot playing for a person never forgets). */
+export const BOT_FORGET_CHANCE = 0.2;
+
+/** LAST CARD state of a seat: armed = pressed this turn, safe = on one card after pressing, exposed = forgot. */
+export type LastCall = 'armed' | 'safe' | 'exposed' | null;
 
 export interface Seat {
   index: number;
@@ -65,6 +85,7 @@ export interface Seat {
   timeouts: number;
   /** Moves a bot made while this person owned the seat. */
   botTurns: number;
+  lastCall: LastCall;
 }
 
 export interface MatchHooks {
@@ -90,7 +111,13 @@ export interface MatchConfig {
 export type JoinResult = { ok: true; seat: number } | { ok: false; reason: 'full' | 'duplicate_user' };
 export type ActionResult =
   | { ok: true }
-  | { ok: false; reason: RejectReason | 'not_playing' | 'not_seated' | 'not_host' | 'bad_phase' | 'autopilot' };
+  | {
+      ok: false;
+      reason:
+        | RejectReason
+        | 'not_playing' | 'not_seated' | 'not_host' | 'bad_phase' | 'autopilot'
+        | 'cannot_declare' | 'nothing_to_catch';
+    };
 
 export class Match {
   readonly roomCode: string;
@@ -115,6 +142,8 @@ export class Match {
   private lastMoveBot = false;
   /** The last move skipped a person: give them a beat before the next bot moves. */
   private pauseNext = false;
+  /** Bot catch timers, by exposed seat. */
+  private catchTimers = new Map<number, unknown>();
 
   constructor(config: MatchConfig) {
     this.options = { ...config.options };
@@ -134,6 +163,7 @@ export class Match {
       autopilotReason: null,
       timeouts: 0,
       botTurns: 0,
+      lastCall: null,
     }));
   }
 
@@ -266,9 +296,11 @@ export class Match {
     this.moves = [];
     this.lastMoveBot = false;
     this.pauseNext = false;
+    this.clearCatchTimers();
     for (const seat of this.seats) {
       seat.timeouts = 0;
       seat.botTurns = 0;
+      seat.lastCall = null;
       if (seat.occupant !== null) {
         // someone still disconnected from the last game stays on autopilot until they return
         seat.autopilot = !seat.connected;
@@ -287,6 +319,87 @@ export class Match {
 
   draw(clientId: string): ActionResult {
     return this.humanMove(clientId, { type: 'draw' });
+  }
+
+  /** LAST CARD: only on your own turn while holding exactly 2 cards, before you play. */
+  declareLastCard(clientId: string): ActionResult {
+    if (this.phase !== 'playing' || this.game === null) return { ok: false, reason: 'not_playing' };
+    const seat = this.seatOf(clientId);
+    if (!seat) return { ok: false, reason: 'not_seated' };
+    if (seat.autopilot && !seat.connected) return { ok: false, reason: 'autopilot' };
+    if (this.game.current !== seat.index) return { ok: false, reason: 'not_your_turn' };
+    if ((this.game.hands[seat.index] as unknown[]).length !== 2) return { ok: false, reason: 'cannot_declare' };
+    if (seat.lastCall === 'armed') return { ok: true };
+    if (seat.autopilot) {
+      seat.autopilot = false;
+      seat.autopilotReason = null;
+      seat.timeouts = 0;
+      this.schedule();
+    }
+    seat.lastCall = 'armed';
+    this.hooks.onEvents([{ type: 'declare', seat: seat.index }], { seat: seat.index, bot: false });
+    this.hooks.onChange();
+    return { ok: true };
+  }
+
+  /** Catch a player who went down to one card without LAST CARD: they take LAST_CARD_PENALTY cards. */
+  catchLastCard(clientId: string, target: number): ActionResult {
+    if (this.phase !== 'playing' || this.game === null) return { ok: false, reason: 'not_playing' };
+    const seat = this.seatOf(clientId);
+    if (!seat) return { ok: false, reason: 'not_seated' };
+    if (!this.isExposed(target) || target === seat.index) return { ok: false, reason: 'nothing_to_catch' };
+    this.applyCatch(target, seat.index, false);
+    return { ok: true };
+  }
+
+  private isExposed(target: number): boolean {
+    const seat = this.seats[target];
+    return (
+      this.game !== null && seat !== undefined && seat.lastCall === 'exposed'
+      && (this.game.hands[target] as unknown[]).length === 1
+    );
+  }
+
+  private applyCatch(target: number, by: number, bot: boolean): void {
+    const game = this.game as GameState;
+    const { state, drawn } = penaltyDraw(game, target, LAST_CARD_PENALTY, this.rng);
+    this.game = state;
+    (this.seats[target] as Seat).lastCall = null;
+    this.clearCatchTimer(target);
+    this.moves.push({ t: this.now() - this.startedAt, seat: target, type: 'caught', by, count: drawn, bot });
+    this.hooks.onEvents(
+      [
+        { type: 'caught', seat: target, by, count: drawn },
+        { type: 'draw', seat: target, count: drawn, forced: true },
+      ],
+      { seat: by, bot },
+    );
+    this.hooks.onChange();
+  }
+
+  /** Someone forgot LAST CARD: if any bot sits at the table, it catches them after a short delay. */
+  private scheduleBotCatch(target: number): void {
+    this.clearCatchTimer(target);
+    const catcher = this.seats.find((s) => s.index !== target && this.isBotControlled(s));
+    if (!catcher) return;
+    const delay = this.timing.catchDelayMs + Math.floor(this.rng() * (this.timing.catchJitterMs + 1));
+    this.catchTimers.set(target, this.scheduler.set(() => {
+      this.catchTimers.delete(target);
+      if (this.phase !== 'playing' || !this.isExposed(target)) return;
+      const by = this.seats.find((s) => s.index !== target && this.isBotControlled(s));
+      if (by) this.applyCatch(target, by.index, true);
+    }, delay));
+  }
+
+  private clearCatchTimer(target: number): void {
+    const handle = this.catchTimers.get(target);
+    if (handle !== undefined) this.scheduler.clear(handle);
+    this.catchTimers.delete(target);
+  }
+
+  private clearCatchTimers(): void {
+    for (const handle of this.catchTimers.values()) this.scheduler.clear(handle);
+    this.catchTimers.clear();
   }
 
   private humanMove(clientId: string, move: Move): ActionResult {
@@ -328,6 +441,7 @@ export class Match {
       }
     }
     this.hooks.onEvents(events, { seat: seatIndex, bot });
+    this.updateLastCall(seat, events);
     this.pauseNext = events.some((e) => e.type === 'skip' && this.seats[e.seat]?.occupant != null);
     if (state.winner !== null) {
       this.finish();
@@ -335,6 +449,27 @@ export class Match {
       this.schedule();
     }
     this.hooks.onChange();
+  }
+
+  /** After `seat` moved: playing down to one card makes it safe (pressed) or exposed (forgot); anything else clears it. */
+  private updateLastCall(seat: Seat, events: GameEvent[]): void {
+    const game = this.game as GameState;
+    const left = (game.hands[seat.index] as unknown[]).length;
+    const played = events.some((e) => e.type === 'play' && e.seat === seat.index);
+    this.clearCatchTimer(seat.index);
+    if (played && left === 1 && game.winner === null) {
+      seat.lastCall = seat.lastCall === 'armed' ? 'safe' : 'exposed';
+      if (seat.lastCall === 'exposed') this.scheduleBotCatch(seat.index);
+    } else {
+      seat.lastCall = null;
+    }
+    // a forced draw (e.g. +2 stacked onto a safe player) also ends a LAST CARD state
+    for (const other of this.seats) {
+      if (other.lastCall !== null && (game.hands[other.index] as unknown[]).length !== 1 && other.lastCall !== 'armed') {
+        other.lastCall = null;
+        this.clearCatchTimer(other.index);
+      }
+    }
   }
 
   // ── turn scheduling ───────────────────────────────────────────────
@@ -386,7 +521,17 @@ export class Match {
   /** The bot makes the move for `seatIndex`. Falls back to a draw if the bot ever picked an illegal move. */
   private playFor(seatIndex: number): void {
     const game = this.game as GameState;
-    let result = applyMove(game, seatIndex, chooseMove(game, seatIndex, this.rng), this.rng);
+    const move = chooseMove(game, seatIndex, this.rng);
+    const seat = this.seats[seatIndex] as Seat;
+    if (move.type === 'play' && (game.hands[seatIndex] as unknown[]).length === 2 && seat.lastCall !== 'armed') {
+      // A bot playing for a person always presses LAST CARD; a plain bot sometimes forgets.
+      const forgets = seat.occupant === null && this.rng() < BOT_FORGET_CHANCE;
+      if (!forgets) {
+        seat.lastCall = 'armed';
+        this.hooks.onEvents([{ type: 'declare', seat: seatIndex }], { seat: seatIndex, bot: true });
+      }
+    }
+    let result = applyMove(game, seatIndex, move, this.rng);
     if (!result.ok) result = applyMove(game, seatIndex, { type: 'draw' }, this.rng);
     if (result.ok) this.commit(seatIndex, result.state, result.events, true);
   }
@@ -395,6 +540,7 @@ export class Match {
 
   private finish(): void {
     this.clearTimer();
+    this.clearCatchTimers();
     this.turnDeadline = 0;
     this.phase = 'finished';
     const doc = this.buildDoc('finished');
@@ -417,6 +563,7 @@ export class Match {
   /** Stop timers; if a game was running, return its log marked "abandoned" (nothing is reported to the dashboard). */
   dispose(): MatchDoc | null {
     this.clearTimer();
+    this.clearCatchTimers();
     this.turnDeadline = 0;
     if (this.phase !== 'playing' || this.game === null) return null;
     this.phase = 'finished';
