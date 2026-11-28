@@ -1,9 +1,11 @@
 // Room options: what the host can choose. Anything unexpected falls back to the default.
 
+import { MIN_SEATS, MAX_SEATS } from '../rules/uno.ts';
+
 export type TurnSeconds = 0 | 15 | 30;
 
 export interface RoomOptions {
-  /** 2-4 seats; seats nobody sits in are played by bots. Fixed when the room is created. */
+  /** 2-7 seats; seats nobody sits in are played by bots. Fixed when the room is created. */
   seats: number;
   /** +2 stacks on +2 and +4 on +4 (off by default). */
   stacking: boolean;
@@ -17,7 +19,7 @@ export const TURN_SECONDS_CHOICES: readonly TurnSeconds[] = [0, 15, 30];
 
 function asSeats(value: unknown): number {
   const n = typeof value === 'string' ? Number(value) : value;
-  if (typeof n === 'number' && Number.isInteger(n) && n >= 2 && n <= 4) return n;
+  if (typeof n === 'number' && Number.isInteger(n) && n >= MIN_SEATS && n <= MAX_SEATS) return n;
   return DEFAULT_OPTIONS.seats;
 }
 

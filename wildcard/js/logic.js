@@ -4,7 +4,7 @@
 
 export const COLORS = Object.freeze(['red', 'yellow', 'green', 'blue']);
 export const VALUE_ORDER = Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'skip', 'reverse', 'draw2']);
-export const SEAT_OPTIONS = Object.freeze([2, 3, 4]);
+export const SEAT_OPTIONS = Object.freeze([2, 3, 4, 5, 6, 7]);
 export const TIMER_OPTIONS = Object.freeze([15, 30, 0]);
 export const ROOM_CODE_LENGTH = 5;
 /** Colyseus holds a dropped seat for 30 s (server RECONNECT_SECONDS); the client stops trying a little earlier. */

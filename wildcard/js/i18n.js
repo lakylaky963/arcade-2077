@@ -3,7 +3,7 @@
 const EN = {
   title: 'WILDCARD // 2077',
   hub: '◢ CYBER HUB',
-  tagline: 'Shed your hand. Hack the deck. Four seats, bots fill the rest.',
+  tagline: 'Shed your hand. Hack the deck. Up to seven seats, bots fill the rest.',
   // lobby / connect
   yourName: 'Your name',
   namePlaceholder: 'Runner',
@@ -114,7 +114,7 @@ const EN = {
 const HE = {
   title: 'ווילדקארד // 2077',
   hub: '◢ מרכז הסייבר',
-  tagline: 'פטרו את היד. פרצו את החבילה. ארבעה מושבים, בוטים ממלאים את השאר.',
+  tagline: 'פטרו את היד. פרצו את החבילה. עד שבעה מושבים, בוטים ממלאים את השאר.',
   yourName: 'השם שלכם',
   namePlaceholder: 'רץ',
   signedInAs: 'מחוברים בתור %s',

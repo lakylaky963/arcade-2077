@@ -1,14 +1,14 @@
 // WILDCARD // 2077 phone client: UI wiring. Pure logic lives in logic.js, art in cards.js, networking in net.js.
 import { initGameChrome, setLang as setHubLang, API_BASE } from '../../shared/hub-sdk.js?v=20261120b';
-import { t as tr } from './i18n.js';
+import { t as tr } from './i18n.js?v=20261128';
 import { cardSVG, cardBackSVG, colorSwatchSVG, cardName } from './cards.js';
 import {
   COLORS, SEAT_OPTIONS, TIMER_OPTIONS, NAME_KEY, WS_OVERRIDE_KEY,
   sortHand, topOf, canPlay, isMyTurn, playableIds, mustDraw, drawAction, secondsLeft, timerFraction,
   playersInSeatOrder, opponentsInPlayOrder, seatBadge, normalizeRoomCode, isRoomCode, cleanName,
   joinErrorKey, rejectKey, resolveEndpoint, loadReconnect,
-} from './logic.js';
-import { WildcardNet, loadVendoredSdk } from './net.js?v=20261122';
+} from './logic.js?v=20261128';
+import { WildcardNet, loadVendoredSdk } from './net.js?v=20261128';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -344,7 +344,7 @@ function renderTable() {
   }).join('');
 
   $('screenTable').innerHTML = `
-    <div class="opp-row">${opponents.map(oppHtml).join('')}</div>
+    <div class="opp-row${opponents.length > 3 ? ' many' : ''}">${opponents.map(oppHtml).join('')}</div>
     <div class="status-row"><span class="turn-label${mine ? ' mine' : ''}">${esc(turnText)}</span>${timerHtml}</div>
     <div class="center">
       <div class="pile"><span class="lbl">${esc(T('drawPile'))} · ${v.drawPileCount}</span>

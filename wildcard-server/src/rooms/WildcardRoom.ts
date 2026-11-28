@@ -22,7 +22,7 @@
 //     welcome     { seat, roomCode, kind, name }     once, after joining
 //     event       { type: "play"|"draw"|"skip"|"reverse"|"win", ... , bot: boolean }   play-by-play
 //     rejected    { action, reason }                 a message was refused
-//   Create: client.create("wildcard", { name, seats: 2-4, stacking, turnSeconds })
+//   Create: client.create("wildcard", { name, seats: 2-7, stacking, turnSeconds })
 //   Join:   client.joinById(CODE, { name })   (CODE = the 5-letter roomId)
 
 import { Room, matchMaker, ServerError, type AuthContext, type Client } from "@colyseus/core";
