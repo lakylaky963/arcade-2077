@@ -43,7 +43,7 @@ Standard 108-card deck, 7 cards each, first non-wild card starts the pile.
 - **Stacking toggle** (off by default): with it on, a +2 can be answered with another +2 (any colour) and a +4
   with another +4; the total is drawn by whoever cannot or will not stack. **Same kind only** (no +4 on a +2).
 - **Draw when stuck**: no legal card means draw one and the turn passes (as in the demo the drawn card is not
-  played the same turn). A human who has nothing playable is drawn for automatically after ~0.7 s.
+  played the same turn). A human who has nothing playable (or owes a +2/+4) is never drawn for: they tap the glowing deck on their normal turn timer. Bots wait 1.5-2.1 s, plus 1.5 s after a person was skipped.
   Drawing voluntarily while holding a playable card is allowed (as in the demo).
 - A wild +4 is always playable (no "only if you hold no card of the colour" rule, no challenge: same as the demo).
 - First card effects: skip starts seat 1; reverse reverses and starts the last seat; +2 makes seat 0 owe 2.
