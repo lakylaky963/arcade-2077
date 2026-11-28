@@ -93,21 +93,23 @@ input[type="text"]:focus-visible { outline: 2px solid var(--accent-2); outline-o
 .badge.next { color: var(--accent-2); border-color: var(--accent-2); }
 .badge.lastcard { color: #07080d; background: var(--warn); border-color: var(--warn); }
 
-/* Hand size as a fan of little card backs (up to 10, then +N). */
+/* Hand size as a fan of little card backs (up to 10) plus the exact number. */
 .fan { display: flex; align-items: center; justify-content: center; min-height: 22px; direction: ltr; }
 .fan i { display: block; width: 12px; height: 18px; margin-inline-start: -6px; border: 1px solid #39405a; border-radius: 2px; background: linear-gradient(135deg, #1a1f33 0 45%, color-mix(in srgb, var(--accent) 55%, #0e1019) 45% 55%, #1a1f33 55%); box-shadow: -1px 0 2px rgba(0, 0, 0, .6); }
 .fan i:first-child { margin-inline-start: 0; }
-.fan b { margin-inline-start: 4px; font: 800 .72rem/1 var(--mono); color: var(--text-2); }
+.fan b { margin-inline-start: 5px; min-width: 2ch; padding: 2px 4px; border: 1px solid var(--line-strong); background: #0b0d16; font: 800 .8rem/1 var(--mono); color: var(--text); text-align: center; }
+.opp.uno .fan b { border-color: var(--warn); color: var(--warn); }
 .opp.uno .fan i { border-color: var(--warn); box-shadow: 0 0 8px var(--warn); }
 .opp-row.many .fan i { width: 10px; height: 15px; margin-inline-start: -6px; }
 .opp-row.many .fan i:first-child { margin-inline-start: 0; }
 
-/* LAST CARD: my button above the hand, and CATCH on a player who forgot. */
+/* LAST CARD: a small, quiet button at the side above my hand (no glow, easy to miss on purpose), and CATCH on a player who forgot. */
 .opp.exposed { border-color: var(--wc-red); animation: exposed-pulse .9s ease-in-out infinite; }
 @keyframes exposed-pulse { 50% { box-shadow: 0 0 0 1px var(--wc-red), 0 0 18px var(--wc-red); } }
 .catch-btn { min-height: 36px; padding: 4px 6px; border: 0; background: var(--wc-red); color: #fff; font: 800 .72rem/1 var(--mono); letter-spacing: .06em; cursor: pointer; }
-.lastcard-btn { display: block; width: 100%; min-height: 48px; margin-bottom: 6px; border: 0; background: var(--warn); color: #07080d; font: 900 1.05rem/1 var(--mono); letter-spacing: .14em; cursor: pointer; animation: deck-tag 1s ease-in-out infinite; }
-.lastcard-btn.armed { display: grid; place-items: center; background: transparent; border: 2px solid var(--ok); color: var(--ok); font-size: .85rem; animation: none; cursor: default; }
+.lastcard-btn { display: block; width: max-content; min-height: 32px; margin: 0 0 4px auto; margin-inline: auto 0; padding: 4px 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); font: 700 .66rem/1 var(--mono); letter-spacing: .08em; cursor: pointer; opacity: .8; }
+.lastcard-btn:active { opacity: 1; color: var(--text); }
+.lastcard-btn.armed { display: block; border-color: var(--ok); color: var(--ok); opacity: 1; cursor: default; padding-block: 9px; }
 .exposed-banner { margin-bottom: 6px; padding: 8px 10px; border: 1px solid var(--wc-red); background: rgba(255, 42, 85, .14); color: #ffd5de; font: 700 .85rem/1.3 var(--mono); }
 
 .status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }

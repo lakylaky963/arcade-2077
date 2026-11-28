@@ -8,7 +8,7 @@
 
 import {
   RECONNECT_WINDOW_MS, clearReconnect, loadReconnect, reconnectDelay, saveReconnect,
-} from './logic.js?v=20261128d';
+} from './logic.js?v=20261128e';
 
 /** Default loader: the vendored single-file ESM build of @colyseus/sdk. Throws when it has not been vendored yet. */
 export const loadVendoredSdk = () => import('../vendor/colyseus-sdk.mjs?v=20261122');
