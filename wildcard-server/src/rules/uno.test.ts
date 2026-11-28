@@ -54,8 +54,8 @@ test('shuffle keeps every card and does not touch the input', () => {
 
 // ── deal ────────────────────────────────────────────────────────────
 
-test('deal gives 7 cards per seat for 2, 3 and 4 seats and conserves the deck', () => {
-  for (const seats of [2, 3, 4]) {
+test('deal gives 7 cards per seat for 2 to 7 seats and conserves the deck', () => {
+  for (const seats of [2, 3, 4, 5, 6, 7]) {
     const state = createGame({ seats, rng: seeded(seats) });
     assert.equal(state.hands.length, seats);
     for (const hand of state.hands) assert.equal(hand.length, 7);
@@ -77,7 +77,7 @@ test('the starting card is never a wild', () => {
 
 test('createGame rejects bad seat counts', () => {
   assert.throws(() => createGame({ seats: 1 }), RangeError);
-  assert.throws(() => createGame({ seats: 5 }), RangeError);
+  assert.throws(() => createGame({ seats: 8 }), RangeError);
   assert.throws(() => createGame({ seats: 2.5 }), RangeError);
 });
 
@@ -465,9 +465,9 @@ function playOut(state: GameState, rng: () => number): { state: GameState; moves
   return { state, moves };
 }
 
-test('bots finish full games legally: 2-4 seats, stacking on and off, 300 deals', () => {
+test('bots finish full games legally: 2-7 seats, stacking on and off, 600 deals', () => {
   let games = 0;
-  for (const seats of [2, 3, 4]) {
+  for (const seats of [2, 3, 4, 5, 6, 7]) {
     for (const stacking of [false, true]) {
       for (let seed = 1; seed <= 50; seed++) {
         const rng = seeded(seed * 31 + seats);
@@ -479,5 +479,5 @@ test('bots finish full games legally: 2-4 seats, stacking on and off, 300 deals'
       }
     }
   }
-  assert.equal(games, 300);
+  assert.equal(games, 600);
 });

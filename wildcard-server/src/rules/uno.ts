@@ -2,7 +2,7 @@
 //
 // Adapted from colyseus/turnbased-cards-demo (server/shared/uno.ts), MIT,
 // Copyright (c) 2026 Endel Dreyer. See ../../LICENSE-turnbased-cards-demo.
-// Changes: state is immutable and holds 2-4 seats, rng is injected, the +2/+4
+// Changes: state is immutable and holds 2-7 seats, rng is injected, the +2/+4
 // stacking toggle, reverse-as-skip with 2 seats, scoring/standings, and a
 // Result type instead of silently ignoring illegal moves.
 
@@ -36,7 +36,7 @@ export type Rng = () => number;
 
 export const HAND_SIZE = 7;
 export const MIN_SEATS = 2;
-export const MAX_SEATS = 4;
+export const MAX_SEATS = 7;
 
 /** What a pending draw penalty was created by (only that kind may be stacked). */
 export type PendingKind = 'draw2' | 'wild_draw4';

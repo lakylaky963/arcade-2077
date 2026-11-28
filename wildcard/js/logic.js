@@ -4,7 +4,7 @@
 
 export const COLORS = Object.freeze(['red', 'yellow', 'green', 'blue']);
 export const VALUE_ORDER = Object.freeze(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'skip', 'reverse', 'draw2']);
-export const SEAT_OPTIONS = Object.freeze([2, 3, 4]);
+export const SEAT_OPTIONS = Object.freeze([2, 3, 4, 5, 6, 7]);
 export const TIMER_OPTIONS = Object.freeze([15, 30, 0]);
 export const ROOM_CODE_LENGTH = 5;
 /** Colyseus holds a dropped seat for 30 s (server RECONNECT_SECONDS); the client stops trying a little earlier. */
@@ -123,6 +123,12 @@ export function normalizeRoomCode(input) {
   return String(input ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, ROOM_CODE_LENGTH);
 }
 export const isRoomCode = (s) => /^[A-Z]{5}$/.test(String(s ?? ''));
+
+/** Invite link for a room: same host and page, `?code=XXXXX`. Opening it joins the room straight away (guests allowed). */
+export function inviteUrl(loc, code) {
+  const path = String(loc.pathname || '/').replace(/index\.html$/, '');
+  return `${loc.origin}${path}?code=${encodeURIComponent(normalizeRoomCode(code))}`;
+}
 
 export function cleanName(input, fallback = '') {
   const s = String(input ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);

@@ -74,8 +74,8 @@ export const GAMES_META = Object.freeze([
     id: 'wildcard', path: 'wildcard/', accent: '#ff5c8a', genre: 'cards', key: '8',
     titleEn: 'WILDCARD // 2077', titleHe: 'ווילדקארד // 2077',
     tagEn: 'MULTIPLAYER CARDS', tagHe: 'קלפים מרובי משתתפים',
-    descEn: 'Shed your hand in 2-4 player neon card duels on your phone. Stack the penalties, bots fill empty seats.',
-    descHe: 'פטרו את היד בדו-קרבי קלפים של 2 עד 4 שחקנים בטלפון. הצטברות עונשים, ובוטים ממלאים מושבים ריקים.',
+    descEn: 'Shed your hand in 2-7 player neon card duels on your phone. Stack the penalties, bots fill empty seats.',
+    descHe: 'פטרו את היד בדו-קרבי קלפים של 2 עד 7 שחקנים בטלפון. הצטברות עונשים, ובוטים ממלאים מושבים ריקים.',
   },
 ].map(Object.freeze));
 

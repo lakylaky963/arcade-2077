@@ -18,7 +18,9 @@ test('create options: defaults, clamping and coercion', () => {
   assert.deepEqual(parseCreateOptions({ seats: 2, stacking: true, turnSeconds: 15 }), { seats: 2, stacking: true, turnSeconds: 15 });
   assert.deepEqual(parseCreateOptions({ seats: '3', turnSeconds: '0' }), { seats: 3, stacking: false, turnSeconds: 0 });
   assert.equal(parseCreateOptions({ seats: 1 }).seats, 4);
-  assert.equal(parseCreateOptions({ seats: 9 }).seats, 4);
+  assert.equal(parseCreateOptions({ seats: 5 }).seats, 5);
+  assert.equal(parseCreateOptions({ seats: '7' }).seats, 7);
+  assert.equal(parseCreateOptions({ seats: 8 }).seats, 4);
   assert.equal(parseCreateOptions({ seats: 2.5 }).seats, 4);
   assert.equal(parseCreateOptions({ turnSeconds: 20 }).turnSeconds, DEFAULT_OPTIONS.turnSeconds);
   assert.equal(parseCreateOptions({ stacking: 'yes' }).stacking, false);

@@ -1,14 +1,14 @@
 // WILDCARD // 2077 phone client: UI wiring. Pure logic lives in logic.js, art in cards.js, networking in net.js.
 import { initGameChrome, setLang as setHubLang, API_BASE } from '../../shared/hub-sdk.js?v=20261120b';
-import { t as tr } from './i18n.js';
+import { t as tr } from './i18n.js?v=20261128b';
 import { cardSVG, cardBackSVG, colorSwatchSVG, cardName } from './cards.js';
 import {
   COLORS, SEAT_OPTIONS, TIMER_OPTIONS, NAME_KEY, WS_OVERRIDE_KEY,
   sortHand, topOf, canPlay, isMyTurn, playableIds, mustDraw, drawAction, secondsLeft, timerFraction,
   playersInSeatOrder, opponentsInPlayOrder, seatBadge, normalizeRoomCode, isRoomCode, cleanName,
-  joinErrorKey, rejectKey, resolveEndpoint, loadReconnect,
-} from './logic.js';
-import { WildcardNet, loadVendoredSdk } from './net.js?v=20261122';
+  joinErrorKey, rejectKey, resolveEndpoint, loadReconnect, inviteUrl,
+} from './logic.js?v=20261128b';
+import { WildcardNet, loadVendoredSdk } from './net.js?v=20261128b';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -291,7 +291,8 @@ function renderLobby() {
     <div class="panel">
       <h2 class="panel-title">${esc(T('roomCode'))}</h2>
       <div class="code-chip"><span class="code" id="roomCodeText" aria-label="${esc(view.roomCode.split('').join(' '))}">${esc(view.roomCode)}</span>
-        <button type="button" class="cyber-btn ghost" data-act="copy">${esc(T('copyCode'))}</button></div>
+        <span class="code-btns"><button type="button" class="cyber-btn" data-act="copyLink">${esc(T('copyLink'))}</button>
+        <button type="button" class="cyber-btn ghost" data-act="copy">${esc(T('copyCode'))}</button></span></div>
       <small class="hint">${esc(T('shareHint'))}</small>
     </div>
     <div class="panel"><ul class="seat-list">${rows.join('')}</ul></div>
@@ -344,7 +345,7 @@ function renderTable() {
   }).join('');
 
   $('screenTable').innerHTML = `
-    <div class="opp-row">${opponents.map(oppHtml).join('')}</div>
+    <div class="opp-row${opponents.length > 3 ? ' many' : ''}">${opponents.map(oppHtml).join('')}</div>
     <div class="status-row"><span class="turn-label${mine ? ' mine' : ''}">${esc(turnText)}</span>${timerHtml}</div>
     <div class="center">
       <div class="pile"><span class="lbl">${esc(T('drawPile'))} · ${v.drawPileCount}</span>
@@ -419,7 +420,8 @@ document.addEventListener('click', async (e) => {
     else if (act === 'leave') { await net.leave(); }
     else if (act === 'stack') net.send('set_options', { stacking: !view.stacking });
     else if (act === 'timer') net.send('set_options', { turnSeconds: Number(actBtn.dataset.v) });
-    else if (act === 'copy') copyCode(actBtn);
+    else if (act === 'copy') copyText(actBtn, view.roomCode, 'copyCode', 'copied');
+    else if (act === 'copyLink') copyText(actBtn, inviteUrl(location, view.roomCode), 'copyLink', 'linkCopied');
     return;
   }
   const cardBtn = e.target.closest('[data-card]');
@@ -448,12 +450,20 @@ function playCard(id) {
   net.send('play_card', { cardId: id });
 }
 
-async function copyCode(btn) {
-  try {
-    await navigator.clipboard.writeText(view.roomCode);
-    btn.textContent = T('copied');
-    setTimeout(() => { btn.textContent = T('copyCode'); }, 1500);
-  } catch { /* clipboard not available: the code is on screen */ }
+async function copyText(btn, text, labelKey, doneKey) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch { /* no async clipboard (http / old browser) */ }
+  if (!ok) {
+    // Fallback for non-secure origins: a hidden textarea + execCommand('copy').
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+  }
+  if (!ok) { window.prompt(T(labelKey), text); return; }
+  btn.textContent = T(doneKey);
+  setTimeout(() => { btn.textContent = T(labelKey); }, 1500);
 }
 
 document.addEventListener('keydown', (e) => {
@@ -469,14 +479,22 @@ $('bLang').addEventListener('click', () => {
 // ---------- Boot ----------
 (async function boot() {
   try { const stored = localStorage.getItem(NAME_KEY); if (stored) $('nameInput').value = cleanName(stored); } catch { /* no storage */ }
-  const q = new URLSearchParams(location.search).get('code');
-  if (q) $('codeInput').value = normalizeRoomCode(q);
+  const q = normalizeRoomCode(new URLSearchParams(location.search).get('code'));
+  if (q) $('codeInput').value = q;
   applyLang();
   showScreen('connect');
   await loadAuth();
   // A reload inside the 30 s hold: take the seat back with the token from sessionStorage.
   if (loadReconnect(sessionStorage)) {
     if (!net) makeNet();
-    try { await net.resumeFromStorage(); } catch (e) { console.warn('resume failed', e); }
+    try { if (await net.resumeFromStorage()) return; } catch (e) { console.warn('resume failed', e); }
+  }
+  // Invite link (?code=XXXXX): join that room right away, as a guest if not signed in.
+  if (isRoomCode(q)) {
+    try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
+    if (!cleanName($('nameInput').value, '') && !cleanName(auth.name, '')) {
+      $('nameInput').value = `${T('namePlaceholder')} ${Math.floor(10 + Math.random() * 90)}`;
+    }
+    await connect((n) => { setBanner(T('joiningRoom', q)); return n.join(currentName(), q); });
   }
 })();
