@@ -153,3 +153,10 @@ test('vendored @colyseus/sdk is pinned to 0.17 with its licence (skipped until v
   assert.match(readFileSync(new URL('VERSION', dir), 'utf8'), /^@colyseus\/sdk 0\.17\.\d+/);
   assert.ok(existsSync(new URL('LICENSE-colyseus-sdk', dir)));
 });
+
+test('inviteUrl builds a same-page ?code= link that joins the room', () => {
+  const loc = { origin: 'https://avrahamarazi.com', pathname: '/game/wildcard/' };
+  assert.equal(L.inviteUrl(loc, 'abcde'), 'https://avrahamarazi.com/game/wildcard/?code=ABCDE');
+  assert.equal(L.inviteUrl({ origin: 'https://x.ts.net', pathname: '/game/wildcard/index.html' }, 'QWERT'), 'https://x.ts.net/game/wildcard/?code=QWERT');
+  assert.ok(L.isRoomCode(new URL(L.inviteUrl(loc, 'zzzzz')).searchParams.get('code')));
+});

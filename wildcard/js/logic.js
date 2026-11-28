@@ -124,6 +124,12 @@ export function normalizeRoomCode(input) {
 }
 export const isRoomCode = (s) => /^[A-Z]{5}$/.test(String(s ?? ''));
 
+/** Invite link for a room: same host and page, `?code=XXXXX`. Opening it joins the room straight away (guests allowed). */
+export function inviteUrl(loc, code) {
+  const path = String(loc.pathname || '/').replace(/index\.html$/, '');
+  return `${loc.origin}${path}?code=${encodeURIComponent(normalizeRoomCode(code))}`;
+}
+
 export function cleanName(input, fallback = '') {
   const s = String(input ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
   return s || fallback;

@@ -51,6 +51,7 @@ input[type="text"]:focus-visible { outline: 2px solid var(--accent-2); outline-o
 /* ---------- Lobby ---------- */
 .code-chip { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .code-chip .code { font: 800 2rem/1 var(--mono); letter-spacing: .3em; color: var(--accent); direction: ltr; }
+.code-chip .code-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .seat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .seat-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 6px 10px; background: #0b0d16; border: 1px solid var(--line); }
 .seat-list li.me { border-color: var(--accent); }
