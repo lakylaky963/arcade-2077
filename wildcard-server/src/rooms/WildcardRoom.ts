@@ -15,12 +15,14 @@
 //     play_card   { cardId: string, chosenColor?: "red"|"yellow"|"green"|"blue" }  (colour required for wilds)
 //     draw_card   {}                       draw 1 card (or the pending penalty); ends the turn
 //     resume      {}                       take the seat back from the bot after timeouts
+//     last_card   {}                       LAST CARD: own turn, exactly 2 cards, before playing
+//     catch       { seat: number }         catch a seat that went down to 1 card without LAST CARD (+4 for them)
 //     set_options { stacking?: boolean, turnSeconds?: 0|15|30 }   host only, not mid-game
 //     start       {}                       host only: deal (lobby) or deal again (after a game)
 //     restart     {}                       same as start
 //   server -> client
 //     welcome     { seat, roomCode, kind, name }     once, after joining
-//     event       { type: "play"|"draw"|"skip"|"reverse"|"win", ... , bot: boolean }   play-by-play
+//     event       { type: "play"|"draw"|"skip"|"reverse"|"win"|"declare"|"caught", ... , bot: boolean }   play-by-play
 //     rejected    { action, reason }                 a message was refused
 //   Create: client.create("wildcard", { name, seats: 2-7, stacking, turnSeconds })
 //   Join:   client.joinById(CODE, { name })   (CODE = the 5-letter roomId)
@@ -137,6 +139,13 @@ export class WildcardRoom extends Room<{ state: RoomState }> {
     this.onMessage("resume", (client: Client) => {
       this.answer(client, "resume", this.match.resume(client.sessionId));
     });
+    this.onMessage("last_card", (client: Client) => {
+      this.answer(client, "last_card", this.match.declareLastCard(client.sessionId));
+    });
+    this.onMessage("catch", (client: Client, message: unknown) => {
+      const seat = Number(((message ?? {}) as { seat?: unknown }).seat);
+      this.answer(client, "catch", this.match.catchLastCard(client.sessionId, Number.isInteger(seat) ? seat : -1));
+    });
     this.onMessage("set_options", (client: Client, message: unknown) => {
       this.answer(client, "set_options", this.match.setOptions(client.sessionId, parseOptionsPatch(message)));
     });
@@ -228,6 +237,12 @@ export class WildcardRoom extends Room<{ state: RoomState }> {
         case "win":
           this.broadcast("event", { type: "win", seat: e.seat, bot });
           break;
+        case "declare":
+          this.broadcast("event", { type: "declare", seat: e.seat, bot });
+          break;
+        case "caught":
+          this.broadcast("event", { type: "caught", seat: e.seat, by: e.by, count: e.count, bot });
+          break;
       }
     }
   }
@@ -293,6 +308,7 @@ export class WildcardRoom extends Room<{ state: RoomState }> {
       player.handle = identity?.handle ?? "";
       player.isHost = seat.index === m.hostSeat;
       player.timeouts = seat.timeouts;
+      player.lastCall = seat.lastCall ?? "";
       this.syncHand(player, seat.index, g?.hands[seat.index] ?? []);
     }
   }

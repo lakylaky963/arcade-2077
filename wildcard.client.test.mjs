@@ -160,3 +160,46 @@ test('inviteUrl builds a same-page ?code= link that joins the room', () => {
   assert.equal(L.inviteUrl({ origin: 'https://x.ts.net', pathname: '/game/wildcard/index.html' }, 'QWERT'), 'https://x.ts.net/game/wildcard/?code=QWERT');
   assert.ok(L.isRoomCode(new URL(L.inviteUrl(loc, 'zzzzz')).searchParams.get('code')));
 });
+
+test('LAST CARD button: press on my turn with 2 cards, armed after, warning when I forgot', () => {
+  const me = { seatIndex: 0, lastCall: '' };
+  const two = [c('a', 'red', '1'), c('b', 'red', '2')];
+  assert.equal(L.lastCardButton(base(), two, me), 'press');
+  assert.equal(L.lastCardButton(base(), two, { ...me, lastCall: 'armed' }), 'armed');
+  assert.equal(L.lastCardButton(base({ currentPlayer: 1 }), two, me), null, 'not on someone else\'s turn');
+  assert.equal(L.lastCardButton(base(), [...two, c('x', 'red', '3')], me), null, 'only with exactly 2 cards');
+  assert.equal(L.lastCardButton(base({ currentPlayer: 1 }), [two[0]], { ...me, lastCall: 'exposed' }), 'exposed');
+  assert.equal(L.lastCardButton(base({ phase: 'finished' }), two, me), null);
+  assert.equal(L.lastCardButton(base(), two, null), null);
+  assert.equal(L.LAST_CARD_PENALTY, 4);
+});
+
+test('canCatch: only another player who forgot and sits on one card', () => {
+  assert.equal(L.canCatch({ seatIndex: 1, lastCall: 'exposed', handCount: 1 }, 0), true);
+  assert.equal(L.canCatch({ seatIndex: 0, lastCall: 'exposed', handCount: 1 }, 0), false, 'not myself');
+  assert.equal(L.canCatch({ seatIndex: 1, lastCall: 'safe', handCount: 1 }, 0), false);
+  assert.equal(L.canCatch({ seatIndex: 1, lastCall: 'exposed', handCount: 5 }, 0), false);
+  assert.equal(L.canCatch({ seatIndex: 1, lastCall: 'exposed', handCount: 1 }, -1), false, 'spectator / not seated');
+  assert.equal(L.canCatch({ seatIndex: 1, lastCall: 'exposed', handCount: 1 }, 0, 'finished'), false);
+});
+
+test('miniFan: one card back per card up to 10, then +N', () => {
+  assert.deepEqual(L.miniFan(0), { shown: 0, extra: 0 });
+  assert.deepEqual(L.miniFan(7), { shown: 7, extra: 0 });
+  assert.deepEqual(L.miniFan(10), { shown: 10, extra: 0 });
+  assert.deepEqual(L.miniFan(14), { shown: 10, extra: 4 });
+  assert.deepEqual(L.miniFan('x'), { shown: 0, extra: 0 });
+});
+
+test('nextSeat follows the direction and wraps', () => {
+  assert.equal(L.nextSeat(base({ seatCount: 4, currentPlayer: 3, direction: 1 })), 0);
+  assert.equal(L.nextSeat(base({ seatCount: 4, currentPlayer: 0, direction: -1 })), 3);
+  assert.equal(L.nextSeat(base({ seatCount: 7, currentPlayer: 2, direction: 1 })), 3);
+  assert.equal(L.nextSeat(base({ phase: 'lobby', seatCount: 4 })), null);
+});
+
+test('LAST CARD rejects have their own messages', () => {
+  assert.equal(L.rejectKey('cannot_declare'), 'rej_cannot_declare');
+  assert.equal(L.rejectKey('nothing_to_catch'), 'rej_nothing_to_catch');
+  assert.match(t('en', 'ev_caught', 'Ben', 'Ann', 4), /Ben caught Ann: \+4 cards/);
+});

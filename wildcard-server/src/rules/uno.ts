@@ -37,6 +37,8 @@ export type Rng = () => number;
 export const HAND_SIZE = 7;
 export const MIN_SEATS = 2;
 export const MAX_SEATS = 7;
+/** Cards a player takes when caught going down to one card without pressing LAST CARD. */
+export const LAST_CARD_PENALTY = 4;
 
 /** What a pending draw penalty was created by (only that kind may be stacked). */
 export type PendingKind = 'draw2' | 'wild_draw4';
@@ -67,7 +69,11 @@ export type GameEvent =
   | { type: 'draw'; seat: number; count: number; forced: boolean }
   | { type: 'skip'; seat: number }
   | { type: 'reverse'; direction: 1 | -1 }
-  | { type: 'win'; seat: number };
+  | { type: 'win'; seat: number }
+  /** The seat pressed LAST CARD before playing down to one card (match engine, not a rules move). */
+  | { type: 'declare'; seat: number }
+  /** `seat` forgot LAST CARD and `by` caught it: `seat` takes LAST_CARD_PENALTY cards. */
+  | { type: 'caught'; seat: number; by: number; count: number };
 
 export type RejectReason =
   | 'game_over'
@@ -255,6 +261,21 @@ function drawInto(state: GameState, seat: number, count: number, rng: Rng): numb
     drawn++;
   }
   return drawn;
+}
+
+/**
+ * Give `seat` up to `count` penalty cards outside the normal turn order (the LAST CARD catch).
+ * Never mutates `state`; the turn, direction and pending penalty stay as they are.
+ */
+export function penaltyDraw(
+  state: GameState,
+  seat: number,
+  count: number,
+  rng: Rng = Math.random,
+): { state: GameState; drawn: number } {
+  const next = cloneState(state);
+  const drawn = drawInto(next, seat, count, rng);
+  return { state: next, drawn };
 }
 
 /**

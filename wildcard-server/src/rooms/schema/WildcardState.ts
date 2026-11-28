@@ -27,6 +27,7 @@ export const PlayerSchema = schema({
   handle: "string",          // dashboard handle of a signed-in user, else ""
   isHost: "boolean",
   timeouts: "number",        // consecutive turns lost to the timer
+  lastCall: "string",        // LAST CARD: "" | "armed" | "safe" | "exposed" (exposed = catchable, +4)
   hand: { array: CardSchema, view: true },  // only visible via StateView
   handCount: "number",                      // always visible to all
 });
