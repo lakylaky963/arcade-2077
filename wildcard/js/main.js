@@ -1,6 +1,6 @@
 // WILDCARD // 2077 phone client: UI wiring. Pure logic lives in logic.js, art in cards.js, networking in net.js.
 import { initGameChrome, setLang as setHubLang, API_BASE } from '../../shared/hub-sdk.js?v=20261120b';
-import { t as tr } from './i18n.js?v=20261128d';
+import { t as tr } from './i18n.js?v=20261128e';
 import { cardSVG, cardBackSVG, colorSwatchSVG, cardName } from './cards.js';
 import {
   COLORS, SEAT_OPTIONS, TIMER_OPTIONS, NAME_KEY, WS_OVERRIDE_KEY,
@@ -8,8 +8,8 @@ import {
   playersInSeatOrder, opponentsInPlayOrder, seatBadge, normalizeRoomCode, isRoomCode, cleanName,
   joinErrorKey, rejectKey, resolveEndpoint, loadReconnect, inviteUrl,
   nextSeat, lastCardButton, canCatch, miniFan, LAST_CARD_PENALTY,
-} from './logic.js?v=20261128d';
-import { WildcardNet, loadVendoredSdk } from './net.js?v=20261128d';
+} from './logic.js?v=20261128e';
+import { WildcardNet, loadVendoredSdk } from './net.js?v=20261128e';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -335,11 +335,12 @@ function renderLobby() {
     </div>`;
 }
 
-/** Little card backs instead of a number: one per card (up to 10, then "+N"). */
+/** Little card backs (one per card, up to 10) plus the exact number, so the count reads at a glance. */
 function fanHtml(count) {
-  const { shown, extra } = miniFan(count);
-  const label = count === 1 ? T('oneCard') : T('cardsN', count);
-  return `<span class="fan" role="img" aria-label="${esc(label)}">${'<i></i>'.repeat(shown)}${extra ? `<b>+${extra}</b>` : ''}</span>`;
+  const { shown } = miniFan(count);
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  const label = n === 1 ? T('oneCard') : T('cardsN', n);
+  return `<span class="fan" role="img" aria-label="${esc(label)}">${'<i></i>'.repeat(shown)}<b class="fan-n" aria-hidden="true">${n}</b></span>`;
 }
 
 function oppHtml(p, order, upNext) {
@@ -358,7 +359,7 @@ function oppHtml(p, order, upNext) {
   </div>`;
 }
 
-/** LAST CARD button / warning for me, shown above my hand. */
+/** LAST CARD button / warning for me: a small, quiet button at the side above my hand (easy to forget on purpose). */
 function lastCardHtml(me) {
   const state = lastCardButton(view, myHand, me);
   if (state === 'press') {
