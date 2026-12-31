@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-theme="cyan">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nonogram solver</title>
+  <meta name="description" content="Paste or choose a nonogram screenshot and get the solved picture. Runs in your browser, no AI, nothing is uploaded.">
+  <link rel="icon" href="/portfolio/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../shared/cyber-theme.css">
+  <link rel="stylesheet" href="style.css?v=20261231">
+</head>
+<body>
+  <header>
+    <a href="../">◢ CYBER HUB</a>
+    <h1>Nonogram solver</h1>
+    <p>Use a screenshot of the puzzle. It stays on your device.</p>
+  </header>
+
+  <main>
+    <div class="actions">
+      <button type="button" class="cyber-btn" id="paste">Paste</button>
+      <label class="cyber-btn ghost" for="file">Choose photo</label>
+      <input type="file" id="file" class="sr-only" accept="image/*">
+    </div>
+
+    <p id="status" role="status"></p>
+
+    <section id="result" hidden>
+      <table id="board" aria-label="Solved puzzle"></table>
+      <p class="hint">Wrong number? Tap it to fix it.</p>
+      <details id="adjust">
+        <summary>Grid not found correctly?</summary>
+        <p class="hint">Set the size, then drag the two corners onto the corners of the puzzle grid (not the numbers).</p>
+        <div class="size">
+          <label>Columns <input type="number" id="cols" min="2" max="30" inputmode="numeric"></label>
+          <label>Rows <input type="number" id="rows" min="2" max="30" inputmode="numeric"></label>
+        </div>
+        <div id="shot">
+          <canvas id="photo"></canvas>
+          <div id="frame"></div>
+          <div class="handle" id="h0"></div>
+          <div class="handle" id="h1"></div>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <dialog id="edit" aria-labelledby="editTitle">
+    <form method="dialog">
+      <h2 id="editTitle"></h2>
+      <canvas id="crop"></canvas>
+      <label for="clue">Numbers, with spaces between them</label>
+      <input id="clue" type="text" autocomplete="off" enterkeyhint="done">
+      <div class="actions">
+        <button class="cyber-btn" value="save">Save</button>
+        <button class="cyber-btn ghost" value="cancel" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript>This page needs JavaScript.</noscript>
+  <script type="module" src="app.js?v=20261231"></script>
+</body>
+</html>
