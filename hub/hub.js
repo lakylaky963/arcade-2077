@@ -6,7 +6,7 @@ import {
   resetProfile, markLaunched, getGame,
   getAuth, signInOrRegister, signInHomelab, signOutAndFlush, fetchLeaderboard, hasMidRun, pullSession,
 } from '../shared/hub-sdk.js?v=20261120b';
-import { t as tr } from './i18n.js?v=20261120b';
+import { t as tr } from './i18n.js?v=20261231';
 import * as audio from './audio.js';
 import { startBackground } from './bg.js?v=20261120';
 import { startPreviews } from './previews.js?v=20261120b';
