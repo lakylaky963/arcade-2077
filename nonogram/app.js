@@ -1,7 +1,7 @@
-import { toGray, findGrid, readClues, readMarks, minLen } from './reader.js?v=20270101b';
-import { solve } from './solver.js?v=20270101b';
-import { nextHint, crossFinished } from './hints.js?v=20270101b';
-import builtIn from './digits.js?v=20270101b';
+import { toGray, findGrid, readClues, readMarks, minLen } from './reader.js?v=20270101c';
+import { solve } from './solver.js?v=20270101c';
+import { nextHint, crossFinished } from './hints.js?v=20270101c';
+import builtIn from './digits.js?v=20270101c';
 
 const $ = (id) => document.getElementById(id);
 const photo = $('photo'), ctx = photo.getContext('2d', { willReadFrequently: true });
@@ -71,9 +71,12 @@ function show() {
 
 /** Continue from the squares already done in the screenshot, leaving out any that contradict the answer. */
 function start(seen, mistakes, rows, cols) {
-  marks = seen.map((row) => row.slice());
+  // A few wrong squares are the player's; many mean the squares were misread, so trust only the numbers.
+  const unreadable = mistakes.length > Math.max(3, seen.flat().filter(Boolean).length / 4);
+  marks = seen.map((row) => row.map((v) => (unreadable ? 0 : v)));
   for (const [r, c] of mistakes) marks[r][c] = 0;
   const done = marks.flat().filter(Boolean).length, text = [];
+  if (unreadable) { text.push("The squares on your board don't match the answer, so these hints use only the numbers and start from an empty board."); mistakes = []; }
   if (done) text.push(`Continuing from your screenshot: ${marks.flat().filter((v) => v === 1).length} filled, ${marks.flat().filter((v) => v === 2).length} crossed out.`);
   if (mistakes.length) {
     const named = mistakes.slice(0, 4).map(([r, c, v]) => `row ${r + 1}, column ${c + 1} should be ${v === 1 ? 'empty' : 'filled'}`);
@@ -82,7 +85,7 @@ function start(seen, mistakes, rows, cols) {
   if (done && crossFinished(marks, rows, cols).cells.length) text.push('Finished lines are crossed out for you.');
   $('progress').textContent = text.join(' ');
   $('progress').hidden = !text.length;
-  $('progress').classList.toggle('bad', mistakes.length > 0);
+  $('progress').classList.toggle('bad', unreadable || mistakes.length > 0);
   advance();
 }
 

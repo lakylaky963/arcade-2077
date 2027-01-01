@@ -1,5 +1,5 @@
 // Turns the next logical step into a lesson: which line to look at, which technique, and why it works.
-import { lineOptions, propagate, FILLED, EMPTY } from './solver.js?v=20270101b';
+import { lineOptions, propagate, FILLED, EMPTY } from './solver.js?v=20270101c';
 
 const sum = (clue) => clue.reduce((a, b) => a + b, 0);
 const list = (words) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
