@@ -1,7 +1,7 @@
-import { toGray, findGrid, readClues, minLen } from './reader.js?v=20270101';
-import { solve } from './solver.js?v=20270101';
-import { nextHint } from './hints.js?v=20270101';
-import builtIn from './digits.js?v=20270101';
+import { toGray, findGrid, readClues, readMarks, minLen } from './reader.js?v=20270101b';
+import { solve } from './solver.js?v=20270101b';
+import { nextHint, crossFinished } from './hints.js?v=20270101b';
+import builtIn from './digits.js?v=20270101b';
 
 const $ = (id) => document.getElementById(id);
 const photo = $('photo'), ctx = photo.getContext('2d', { willReadFrequently: true });
@@ -62,7 +62,27 @@ function show() {
   hintNo = 0;
   $('coach').hidden = !answer;
   if (!answer) { draw(); return; }
-  marks = rows.map(() => cols.map(() => 0));
+  // With two possible answers, follow the one the player is already on.
+  const seen = readMarks(img, grid);
+  const wrong = (sol) => seen.flatMap((row, r) => row.flatMap((v, c) => (v && (v === 1) !== sol[r][c] ? [[r, c, v]] : [])));
+  if (solutions[1] && wrong(solutions[1]).length < wrong(answer).length) answer = solutions[1];
+  start(seen, wrong(answer), rows, cols);
+}
+
+/** Continue from the squares already done in the screenshot, leaving out any that contradict the answer. */
+function start(seen, mistakes, rows, cols) {
+  marks = seen.map((row) => row.slice());
+  for (const [r, c] of mistakes) marks[r][c] = 0;
+  const done = marks.flat().filter(Boolean).length, text = [];
+  if (done) text.push(`Continuing from your screenshot: ${marks.flat().filter((v) => v === 1).length} filled, ${marks.flat().filter((v) => v === 2).length} crossed out.`);
+  if (mistakes.length) {
+    const named = mistakes.slice(0, 4).map(([r, c, v]) => `row ${r + 1}, column ${c + 1} should be ${v === 1 ? 'empty' : 'filled'}`);
+    text.push(`Check your board: ${named.join('; ')}${mistakes.length > 4 ? `; and ${mistakes.length - 4} more` : ''}.`);
+  }
+  if (done && crossFinished(marks, rows, cols).cells.length) text.push('Finished lines are crossed out for you.');
+  $('progress').textContent = text.join(' ');
+  $('progress').hidden = !text.length;
+  $('progress').classList.toggle('bad', mistakes.length > 0);
   advance();
 }
 

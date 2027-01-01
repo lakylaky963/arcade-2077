@@ -39,6 +39,8 @@ main { padding-bottom: 48px; }
 #coach { margin-bottom: 16px; padding: 14px; border: 1px solid var(--line-strong); background: var(--surface); }
 #coach h2 { margin: 0 0 6px; font-size: 1.15rem; color: var(--yellow); }
 #coach p { margin: 0 0 10px; }
+#progress { color: var(--ok); font-size: .9rem; }
+#progress.bad { color: var(--warn); }
 #hintWhy p { color: var(--text-2); }
 #coach .actions { margin-top: 14px; }
 #coach [hidden] { display: none; }

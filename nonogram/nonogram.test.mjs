@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { solve } from './solver.js';
-import { findGrid, readClues, GLYPH } from './reader.js';
+import { findGrid, readClues, readMarks, GLYPH } from './reader.js';
 import { nextHint } from './hints.js';
 import templates from './digits.js';
 
@@ -66,4 +66,17 @@ test('hints: every step is true, makes progress and reaches the solution', () =>
     walk(g.map(runs), g[0].map((_, c) => runs(g.map((r) => r[c]))));
   }
   for (const n of ['Finished line', 'Perfect fit', 'One way left', 'Overlap', 'Closed block', 'Out of reach', 'Gap too small', 'Compare every way', 'What if?']) assert.ok(names[n], `${n} never used`);
+});
+
+test('reads filled and crossed squares, in dark and light themes, and an untouched board as empty', () => {
+  const want = [[1, 2, 0], [0, 0, 1], [2, 0, 0]], cell = 40, w = 160, h = 160;
+  for (const [page, empty, fill, cross] of [[16, 16, 180, 60], [30, 55, 130, 120], [245, 255, 60, 150]]) for (const touched of [true, false]) {
+    const img = { g: new Uint8Array(w * h).fill(page), w, h };
+    for (let y = 0; y < 120; y++) for (let x = 0; x < 120; x++) {
+      const v = touched ? want[Math.floor(y / cell)][Math.floor(x / cell)] : 0, i = x % cell, j = y % cell;
+      const stroke = v === 2 && i > 9 && i < 31 && (Math.abs(i - j) < 3 || Math.abs(i + j - cell) < 3);
+      img.g[(y + 20) * w + x + 20] = i < 2 || j < 2 ? 100 : v === 1 ? fill : stroke ? cross : empty;
+    }
+    assert.deepEqual(readMarks(img, { x: 20, y: 20, cell, cols: 3, rows: 3 }), touched ? want : want.map((r) => r.map(() => 0)));
+  }
 });
