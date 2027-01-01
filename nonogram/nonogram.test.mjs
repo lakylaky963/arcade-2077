@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { solve } from './solver.js';
 import { findGrid, readClues, GLYPH } from './reader.js';
+import { nextHint } from './hints.js';
 import templates from './digits.js';
 
 // FOOD - Level 12
@@ -41,4 +42,28 @@ test('finds the grid and reads the clues from pixels, including two-digit number
   const read = readClues(img, grid, templates);
   assert.deepEqual(read.rows.map((l) => l.nums), R);
   assert.deepEqual(read.cols.map((l) => l.nums), cols);
+});
+
+test('hints: every step is true, makes progress and reaches the solution', () => {
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const names = {};
+  const walk = (R, C) => {
+    const { solutions } = solve(R, C);
+    if (solutions.length !== 1) return;
+    const marks = R.map(() => C.map(() => 0));
+    for (let steps = 0, h; (h = nextHint(marks, R, C, solutions[0])); steps++) {
+      assert.ok(steps < R.length * C.length && h.cells.length && h.nudge && h.why && !/undefined|NaN/.test(h.nudge + h.why + h.also));
+      names[h.name] = (names[h.name] || 0) + 1;
+      for (const [r, c, v] of h.cells) { assert.equal(v === 1, solutions[0][r][c], `${h.name}: ${h.why}`); marks[r][c] = v; }
+      for (const w of h.ways) assert.equal(w.starts.length, h.clue.length);
+    }
+    assert.deepEqual(marks.map((r) => r.map((v) => v === 1)), solutions[0]);
+  };
+  walk(rows, cols);
+  for (let k = 0; k < 300; k++) {
+    const h = 5 + (k % 11), w = 5 + (k % 16), g = Array.from({ length: h }, () => Array.from({ length: w }, () => rnd() < 0.58));
+    walk(g.map(runs), g[0].map((_, c) => runs(g.map((r) => r[c]))));
+  }
+  for (const n of ['Finished line', 'Perfect fit', 'One way left', 'Overlap', 'Closed block', 'Out of reach', 'Gap too small', 'Compare every way', 'What if?']) assert.ok(names[n], `${n} never used`);
 });
