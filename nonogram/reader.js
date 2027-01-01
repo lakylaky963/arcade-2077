@@ -195,3 +195,28 @@ export function readClues(img, grid, templates) {
   });
   return { rows: lines.slice(0, rows), cols: lines.slice(rows) };
 }
+
+/** What the player already did: rows of 0 unknown / 1 filled / 2 crossed out, from the look of each square. */
+export function readMarks(img, { x, y, cell, cols, rows }) {
+  const page = background(img, { x0: 0, y0: 0, x1: img.w, y1: img.h });
+  const look = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
+    // Only the middle of the square, away from grid lines and rounded corners.
+    const at = (from, k) => Math.round(from + k * cell);
+    const box = {
+      x0: Math.max(0, at(x, c + 0.22)), x1: Math.min(img.w, at(x, c + 0.78)),
+      y0: Math.max(0, at(y, r + 0.22)), y1: Math.min(img.h, at(y, r + 0.78)),
+    };
+    const size = (box.x1 - box.x0) * (box.y1 - box.y0);
+    if (box.x1 <= box.x0 || box.y1 <= box.y0) return { level: page, drawn: 0 };
+    const level = background(img, box);
+    let drawn = 0;
+    for (let j = box.y0; j < box.y1; j++) for (let i = box.x0; i < box.x1; i++) if (Math.abs(img.g[j * img.w + i] - level) > 12) drawn++;
+    return { level, drawn: drawn / size };
+  }));
+  // Plain squares are untouched or filled. Untouched ones look most like the page; filled ones stand out.
+  const plain = look.flat().filter((s) => s.drawn < 0.04).map((s) => s.level);
+  const untouched = plain.reduce((best, v) => (Math.abs(v - page) < Math.abs(best - page) ? v : best), plain[0] ?? page);
+  const most = Math.max(0, ...plain.map((v) => Math.abs(v - untouched)));
+  const isFilled = (v) => Math.abs(v - untouched) > Math.max(25, most / 2);
+  return look.map((row) => row.map((s) => (s.drawn >= 0.04 ? 2 : isFilled(s.level) ? 1 : 0)));
+}

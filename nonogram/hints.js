@@ -1,5 +1,5 @@
 // Turns the next logical step into a lesson: which line to look at, which technique, and why it works.
-import { lineOptions, propagate, FILLED, EMPTY } from './solver.js?v=20270101';
+import { lineOptions, propagate, FILLED, EMPTY } from './solver.js?v=20270101b';
 
 const sum = (clue) => clue.reduce((a, b) => a + b, 0);
 const list = (words) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
@@ -143,22 +143,30 @@ export function nextHint(grid, rows, cols, solution) {
   const best = steps.sort((a, b) => b.cells.length * b.weight - a.cells.length * a.weight)[0] || whatIf(grid, rows, cols, solution);
 
   // Lines this step completes get their crosses right away, so they don't cost a hint each.
-  const after = grid.map((r) => r.slice()), cells = [...best.cells], finished = [], also = [];
-  for (const [r, c, v] of cells) after[r][c] = v;
+  const after = grid.map((r) => r.slice()), also = [];
+  for (const [r, c, v] of best.cells) after[r][c] = v;
+  const { cells: crossed, finished } = crossFinished(after, rows, cols);
+  const cells = [...best.cells, ...crossed];
+  if (finished.length) also.push(`All numbers are now placed in ${list(finished)}, so the rest there is crossed out.`);
+  const open = (s) => (s.row !== undefined ? after[s.row] : after.map((r) => r[s.col])).includes(0);
+  const same = steps.filter((s) => s !== best && s.name === best.name && s.name !== 'Finished line' && open(s));
+  if (same.length) also.push(`The same trick works on ${list(same.slice(0, 3).map((s) => lineName(s.row !== undefined, s.row ?? s.col, s.clue)))}. Try it there before the next hint.`);
+  return { ...best, cells, also };
+}
+
+/** Crosses out the rest of every line whose numbers are all placed. Changes grid; returns what it did. */
+export function crossFinished(grid, rows, cols) {
+  const cells = [], finished = [];
   const finish = (isRow, i, clue) => {
-    const line = isRow ? after[i] : after.map((r) => r[i]);
+    const line = isRow ? grid[i] : grid.map((r) => r[i]);
     if (!line.includes(0) || line.filter((v) => v === FILLED).length !== sum(clue)) return;
     line.forEach((v, k) => { if (!v) cells.push(isRow ? [i, k, EMPTY] : [k, i, EMPTY]); });
     finished.push(`${isRow ? 'row' : 'column'} ${i + 1}`);
   };
   rows.forEach((clue, r) => finish(true, r, clue));
   cols.forEach((clue, c) => finish(false, c, clue));
-  for (const [r, c, v] of cells) after[r][c] = v;
-  if (finished.length) also.push(`All numbers are now placed in ${list(finished)}, so the rest there is crossed out.`);
-  const open = (s) => (s.row !== undefined ? after[s.row] : after.map((r) => r[s.col])).includes(0);
-  const same = steps.filter((s) => s !== best && s.name === best.name && s.name !== 'Finished line' && open(s));
-  if (same.length) also.push(`The same trick works on ${list(same.slice(0, 3).map((s) => lineName(s.row !== undefined, s.row ?? s.col, s.clue)))}. Try it there before the next hint.`);
-  return { ...best, cells, also };
+  for (const [r, c, v] of cells) grid[r][c] = v;
+  return { cells, finished };
 }
 
 /** No single line helps: assume one square and follow it to a contradiction. */
