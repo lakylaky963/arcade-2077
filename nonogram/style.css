@@ -17,7 +17,12 @@ main { padding-bottom: 48px; }
 
 #board { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--surface); }
 #board td { height: var(--cell); padding: 0; border: 1px solid var(--line-strong); }
+#board td.look { background: color-mix(in srgb, var(--yellow) 16%, transparent); }
+#board th.look button { color: var(--yellow); }
+#board td.off { background-image: linear-gradient(45deg, transparent 46%, var(--muted) 46% 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, var(--muted) 46% 54%, transparent 54%); background-size: 46% 46%; background-position: center; background-repeat: no-repeat; }
 #board td.on { background: var(--accent); }
+#board td.on.new { background: var(--yellow); }
+#board td.off.new { background-image: linear-gradient(45deg, transparent 44%, var(--yellow) 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, var(--yellow) 44% 56%, transparent 56%); }
 #board .five-x { border-left: 2px solid var(--text-2); }
 #board .five-y { border-top: 2px solid var(--text-2); }
 #board .end-x { border-right: 2px solid var(--text-2); }
@@ -30,6 +35,20 @@ main { padding-bottom: 48px; }
 }
 #board thead button { flex-direction: column; gap: 0; padding: 4px 0; align-items: center; }
 #board button.unsure { background: color-mix(in srgb, var(--warn) 28%, transparent); color: var(--warn); }
+
+#coach { margin-bottom: 16px; padding: 14px; border: 1px solid var(--line-strong); background: var(--surface); }
+#coach h2 { margin: 0 0 6px; font-size: 1.15rem; color: var(--yellow); }
+#coach p { margin: 0 0 10px; }
+#hintWhy p { color: var(--text-2); }
+#coach .actions { margin-top: 14px; }
+#coach [hidden] { display: none; }
+.way { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.way span { flex: 0 0 4.6em; color: var(--text-2); font-size: .85rem; }
+.strip { display: flex; flex: 1; gap: 2px; }
+.strip i { flex: 1; height: 22px; background: var(--raised); color: var(--accent-ink); font: 600 .75rem/22px var(--mono); text-align: center; overflow: hidden; }
+.strip .a { background: var(--accent); }
+.strip .b { background: var(--ok); }
+.way:last-of-type { margin-bottom: 12px; }
 
 summary { padding: 12px 0; cursor: pointer; color: var(--accent); }
 .size { display: flex; gap: 16px; margin-bottom: 12px; }

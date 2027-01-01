@@ -1,10 +1,12 @@
-import { toGray, findGrid, readClues, minLen } from './reader.js?v=20261231';
-import { solve } from './solver.js?v=20261231';
-import builtIn from './digits.js?v=20261231';
+import { toGray, findGrid, readClues, minLen } from './reader.js?v=20270101';
+import { solve } from './solver.js?v=20270101';
+import { nextHint } from './hints.js?v=20270101';
+import builtIn from './digits.js?v=20270101';
 
 const $ = (id) => document.getElementById(id);
 const photo = $('photo'), ctx = photo.getContext('2d', { willReadFrequently: true });
 let img, grid, clues; // current picture (luma), grid position, and what was read from it
+let answer, marks, hint, hintNo, explained; // solution, squares found so far (0 / 1 filled / 2 empty), current lesson
 
 // Digits you corrected by hand, remembered on this device so the same game font reads right next time.
 let learned = [];
@@ -50,13 +52,75 @@ function show() {
   const { solutions, gaveUp } = fits && total(rows) && total(rows) === total(cols) ? solve(rows, cols) : { solutions: [] };
   const ms = Math.max(1, Math.round(performance.now() - t));
   const unsure = [...clues.rows, ...clues.cols].some((l) => !l.sure);
-  if (solutions.length === 1) say(`Solved in ${ms} ms.${unsure ? ' Check the orange numbers.' : ''}`, unsure);
-  else if (solutions.length) say('More than one answer fits these numbers, so one may be misread. This is one of them.', true);
+  if (solutions.length === 1) say(`Ready: one answer, found in ${ms} ms.${unsure ? ' Check the orange numbers.' : ''}`, unsure);
+  else if (solutions.length) say('More than one answer fits these numbers, so one may be misread. The hints follow one of them.', true);
   else if (gaveUp) say('This one took too long to solve. Check the numbers against your screenshot.', true);
   else if (total(rows) !== total(cols)) say(`Rows add up to ${total(rows)} but columns to ${total(cols)}, so a number is misread. Tap it to fix it.`, true);
   else say('No answer fits these numbers, so at least one is misread. Tap it to fix it.', true);
-  draw(solutions[0]);
+  answer = solutions[0];
+  hint = null;
+  hintNo = 0;
+  $('coach').hidden = !answer;
+  if (!answer) { draw(); return; }
+  marks = rows.map(() => cols.map(() => 0));
+  advance();
 }
+
+// ---------- hints ----------
+function advance() {
+  hint = nextHint(marks, clues.rows.map((l) => l.nums), clues.cols.map((l) => l.nums), answer);
+  explained = false;
+  hintNo++;
+  showHint();
+}
+
+function showHint() {
+  $('hintTitle').textContent = hint ? `Hint ${hintNo}: ${hint.name}` : 'Puzzle complete';
+  $('hintNudge').textContent = hint ? hint.nudge : 'That was the last step.';
+  $('hintWhy').replaceChildren();
+  if (explained) {
+    const p = (text) => Object.assign(document.createElement('p'), { textContent: text });
+    $('hintWhy').append(p(hint.why), ...hint.ways.map(diagram), ...hint.also.map(p));
+  }
+  $('more').hidden = !hint;
+  $('more').textContent = explained ? 'Next hint' : 'Show me why';
+  $('solution').hidden = !hint;
+  $('solution').textContent = 'Solution';
+  draw(marks, hint, explained);
+}
+
+/** One small strip of squares showing where the numbers sit. */
+function diagram({ label, starts }) {
+  const n = hint.row === undefined ? clues.rows.length : clues.cols.length;
+  const row = document.createElement('div'), strip = document.createElement('div');
+  row.className = 'way';
+  strip.className = 'strip';
+  strip.setAttribute('role', 'img');
+  strip.setAttribute('aria-label', starts.map((s, j) => `${hint.clue[j]} starts at square ${s + 1}`).join(', '));
+  for (let i = 0; i < n; i++) {
+    const cell = document.createElement('i'), j = starts.findIndex((s, k) => i >= s && i < s + hint.clue[k]);
+    if (j >= 0) { cell.className = j % 2 ? 'b' : 'a'; cell.textContent = hint.clue[j]; }
+    strip.append(cell);
+  }
+  row.append(Object.assign(document.createElement('span'), { textContent: label }), strip);
+  return row;
+}
+
+$('more').onclick = () => {
+  if (explained) { advance(); return; }
+  for (const [r, c, v] of hint.cells) marks[r][c] = v;
+  explained = true;
+  showHint();
+};
+$('solution').onclick = () => {
+  if ($('more').hidden) { showHint(); return; } // back to the lesson
+  $('hintTitle').textContent = 'Solution';
+  $('hintNudge').textContent = 'Here is the whole picture.';
+  $('hintWhy').replaceChildren();
+  $('more').hidden = true;
+  $('solution').textContent = 'Back to hints';
+  draw(answer.map((row) => row.map((on) => (on ? 1 : 2))));
+};
 
 function clueButton(line, name) {
   const b = document.createElement('button');
@@ -68,7 +132,9 @@ function clueButton(line, name) {
   return b;
 }
 
-function draw(solution) {
+/** cells: 0 unknown / 1 filled / 2 empty. A hint outlines its line, and once explained, its new squares. */
+function draw(cells, hint, explained) {
+  const fresh = new Set(explained ? hint.cells.map(([r, c]) => `${r},${c}`) : []);
   const board = $('board'), nC = clues.cols.length, nR = clues.rows.length;
   const widest = Math.max(1, ...clues.rows.map((l) => l.nums.join(' ').length));
   const size = nC > 15 ? 9 : nC > 10 ? 11 : 14;
@@ -85,17 +151,23 @@ function draw(solution) {
   clues.cols.forEach((line, c) => {
     const th = document.createElement('th');
     th.style.verticalAlign = 'bottom';
+    th.classList.toggle('look', hint?.col === c);
     th.append(clueButton(line, `Column ${c + 1}`));
     head.append(th);
   });
   const body = board.createTBody();
   clues.rows.forEach((line, r) => {
     const tr = body.insertRow(), th = document.createElement('th');
+    th.classList.toggle('look', hint?.row === r);
     th.append(clueButton(line, `Row ${r + 1}`));
     tr.append(th);
     for (let c = 0; c < nC; c++) {
       const td = tr.insertCell();
-      td.classList.toggle('on', !!solution?.[r][c]);
+      const v = cells?.[r][c];
+      td.classList.toggle('on', v === 1);
+      td.classList.toggle('off', v === 2);
+      td.classList.toggle('look', hint?.row === r || hint?.col === c);
+      td.classList.toggle('new', fresh.has(`${r},${c}`));
       td.classList.toggle('five-x', c % 5 === 0);
       td.classList.toggle('five-y', r % 5 === 0);
       td.classList.toggle('end-x', c === nC - 1);
